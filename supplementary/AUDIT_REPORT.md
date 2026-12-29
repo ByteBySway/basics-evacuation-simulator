@@ -69,4 +69,4 @@ Dynamic per-scenario sum means: `kv_school_campus = 0.4358 ms`, `odisha_flood_wa
 ## 7. Remaining Manual Release Actions
 1. **Zenodo archival DOI**: Connect the repository to Zenodo and archive the chosen release tag (e.g., `v1.2.0` at merged `main`) to mint a permanent DOI, then add it to `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
 2. **Dataset licensing confirmation**: Confirm with all authors whether MIT (currently declared in `.zenodo.json`) or a dedicated data license (e.g., CC-BY-4.0) is intended for the research datasets.
-3. **Author surname spelling check**: Confirm spelling consistency between repository metadata (`Suryansh Kabisatpathy`) and the manuscript (`Suryansh Kabisathpathy`).
+3. **Author surname spelling**: Confirmed as **`Suryansh Kabisatpathy`** (matching `LICENSE`, `CITATION.cff`, `.zenodo.json`, and updated manuscript).
