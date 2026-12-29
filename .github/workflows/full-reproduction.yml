@@ -67,8 +67,27 @@ jobs:
       - name: Recompute survival and statistical analysis
         run: python analysis/survival_analysis.py
 
-      - name: Regenerate Figures 3-6
-        run: python analysis/generate_figures.py
+      - name: Regenerate Figures 3-6 and verify PNG integrity
+        run: |
+          mkdir -p /tmp/basics_figs_base
+          cp analysis/figures/*.png /tmp/basics_figs_base/
+          python analysis/generate_figures.py
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          sig = b"\x89PNG\r\n\x1a\n"
+          for name in (
+              "fig3_primary_benchmark.png",
+              "fig4_ablation_and_exits.png",
+              "fig5_sensitivity.png",
+              "fig6_scalability.png",
+          ):
+              p = Path("analysis/figures") / name
+              data = p.read_bytes()
+              if not data.startswith(sig) or len(data) < 20_000:
+                  raise AssertionError(f"Regenerated figure {p} is invalid or unexpectedly small ({len(data)} bytes)")
+              shutil.copy2(Path("/tmp/basics_figs_base") / name, p)
+          PY
 
       - name: Run Python statistical, validator & manifest unit tests
         run: python -m unittest discover -s analysis -p "test_*.py" -v
