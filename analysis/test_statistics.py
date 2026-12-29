@@ -53,23 +53,65 @@ class TestStatisticalMethods(unittest.TestCase):
         self.assertIsNotNone(km_h["ci_low"])
         self.assertIsNone(km_h["ci_high"])
 
-        # Event-time ties & analytical cloglog check on small dataset:
-        # times = [10, 10, 20, 30, 40, 50], all events
-        # At t=10: n=6, d=2 -> S=4/6=0.6667, gw=2/(6*4)=1/12
-        # At t=20: n=4, d=1 -> S=3/6=0.5000, gw=1/12 + 1/(4*3)=1/6
-        # At t=30: n=3, d=1 -> S=2/6=0.3333, gw=1/6 + 1/(3*2)=1/3
-        # At t=40: n=2, d=1 -> S=1/6=0.1667, gw=1/3 + 1/(2*1)=5/6
+        # Event-time ties & analytical cloglog check on small all-events dataset:
+        # times = [10, 10, 20, 30, 40, 50], all events (matches R survival::survfit conf.type='log-log')
+        # At t=10: n=6, d=2 -> S=4/6=0.6667, gw=2/(6*4)=1/12, L=0.1946 <= 0.5, U=0.9044
+        # At t=20: n=4, d=1 -> S=3/6=0.5000, gw=1/6,         L=0.1109,        U=0.8037
+        # At t=30: n=3, d=1 -> S=2/6=0.3333, gw=1/3,         L=0.0461,        U=0.6756
+        # At t=40: n=2, d=1 -> S=1/6=0.1667, gw=5/6,         L=0.0077,        U=0.5168 (> 0.5)
+        # At t=50: n=1, d=1 -> S=0.0000, prior gw=5/6 > 0 -> cloglog band is undefined (NA / None)
         t_tie = np.array([10.0, 10.0, 20.0, 30.0, 40.0, 50.0])
         e_tie = np.array([True, True, True, True, True, True])
         km_tie = sa.kaplan_meier_median_greenwood(t_tie, e_tie)
         self.assertEqual(km_tie["median"], 20.0)
-        # Verify analytical cloglog lower/upper at t=10 & t=50
         z = float(sa.stats.norm.ppf(0.975))
         s10, gw10 = 4.0 / 6.0, 1.0 / 12.0
         lo10 = math.exp(-math.exp(math.log(-math.log(s10)) + z * math.sqrt(gw10) / abs(math.log(s10))))
+        s40, gw40 = 1.0 / 6.0, 5.0 / 6.0
+        hi40 = math.exp(-math.exp(math.log(-math.log(s40)) - z * math.sqrt(gw40) / abs(math.log(s40))))
         self.assertLessEqual(lo10, 0.5)
+        self.assertGreater(hi40, 0.5)
         self.assertEqual(km_tie["ci_low"], 10.0)
-        self.assertEqual(km_tie["ci_high"], 50.0)
+        self.assertIsNone(km_tie["ci_high"])
+
+        # Zero survival with zero Greenwood variance (all events tied at one time)
+        km_single_tie = sa.kaplan_meier_median_greenwood(
+            np.array([10.0, 10.0, 10.0]), np.array([True, True, True])
+        )
+        self.assertEqual(km_single_tie["median"], 10.0)
+        self.assertIsNone(km_single_tie["ci_low"])
+        self.assertIsNone(km_single_tie["ci_high"])
+
+        # All-events larger sample where U(t) crosses 0.5 strictly before S(t)=0
+        t_12 = np.arange(10.0, 130.0, 10.0)
+        e_12 = np.ones(12, dtype=bool)
+        km_12 = sa.kaplan_meier_median_greenwood(t_12, e_12)
+        self.assertEqual(km_12["median"], 60.0)
+        self.assertEqual(km_12["ci_low"], 20.0)
+        self.assertEqual(km_12["ci_high"], 100.0)
+
+        # Tied events and censoring at the same timestamp (censoring after events in risk set):
+        # t=[10,10,20,20,30,40], e=[T,F,T,F,T,T]
+        # t=10: n=6, d=1 -> S=5/6 (0.8333)
+        # t=20: n=4, d=1 -> S=5/6 * 3/4 = 5/8 (0.6250)
+        # t=30: n=2, d=1 -> S=5/8 * 1/2 = 5/16 (0.3125 <= 0.5 -> median=30)
+        # t=40: n=1, d=1 -> S=0 (band undefined -> None)
+        km_tc = sa.kaplan_meier_median_greenwood(
+            np.array([10.0, 10.0, 20.0, 20.0, 30.0, 40.0]),
+            np.array([True, False, True, False, True, True]),
+        )
+        self.assertEqual(km_tc["median"], 30.0)
+        self.assertEqual(km_tc["ci_low"], 10.0)
+        self.assertIsNone(km_tc["ci_high"])
+
+        # All-censored input
+        km_cens = sa.kaplan_meier_median_greenwood(
+            np.array([10.0, 20.0, 30.0]), np.array([False, False, False])
+        )
+        self.assertIsNone(km_cens["median"])
+        self.assertIsNone(km_cens["ci_low"])
+        self.assertIsNone(km_cens["ci_high"])
+        self.assertEqual(km_cens["reached_pct"], 0.0)
 
         # Empty input safety
         km_empty = sa.kaplan_meier_median_greenwood(np.array([]), np.array([], dtype=bool))
@@ -208,6 +250,14 @@ class TestDatasetValidatorRegressions(unittest.TestCase):
         with self.assertRaises(AssertionError):
             vd.validate_synthetic_cv(REPO_ROOT, bad_cv)
 
+        cv_open = pd.read_csv(REPO_ROOT / "data" / "val_cv_open_doorway_synthetic.csv")
+        cvo_audit = vd.validate_synthetic_cv_open_doorway(REPO_ROOT, cv_open)
+        self.assertGreater(cvo_audit["bfs_reachable_pct_min"], 0.0)
+        bad_cvo = cv_open.copy()
+        bad_cvo.loc[0, "bfs_reachable_pct"] = 0.0
+        with self.assertRaises(AssertionError):
+            vd.validate_synthetic_cv_open_doorway(REPO_ROOT, bad_cvo)
+
         fl = pd.read_csv(REPO_ROOT / "data" / "val_flood_ca_200ticks.csv")
         vd.validate_synthetic_flood(REPO_ROOT, fl)
         bad_fl = fl.copy()
@@ -292,6 +342,11 @@ class TestRepositoryArtifacts(unittest.TestCase):
         self.assertTrue(audit["seed_sets"]["disjoint"])
         self.assertTrue(audit["cross_dataset_consistency"]["exact_integer_and_tick_match"])
         self.assertEqual(audit["synthetic_verification"]["cv_synthetic"]["rows"], 8)
+        self.assertEqual(audit["synthetic_verification"]["cv_open_doorway_synthetic"]["rows"], 4)
+        self.assertGreater(
+            audit["synthetic_verification"]["cv_open_doorway_synthetic"]["bfs_reachable_pct_min"],
+            0.0,
+        )
         self.assertEqual(audit["synthetic_verification"]["flood_ca_200ticks"]["rows"], 22)
 
     def test_tables_match_survival_stats_json(self) -> None:

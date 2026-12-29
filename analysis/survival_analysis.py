@@ -61,8 +61,11 @@ def kaplan_meier_median_greenwood(
                         exp(-exp(cll(t) - z * se_cll(t)))]
     Inversion follows the right-continuous step-function convention:
         median  = min{t : S(t) <= 0.5}
-        ci_low  = min{t : L(t) <= 0.5}
-        ci_high = min{t : U(t) <= 0.5}  (None if U(t) never reaches 0.5)
+        ci_low  = min{t : L(t) is defined and L(t) <= 0.5}
+        ci_high = min{t : U(t) is defined and U(t) <= 0.5}  (None if never reached)
+    When S(t) reaches 0 (e.g., all subjects experience the event), the cloglog
+    band is undefined (None/NA), NOT [0, 0], matching R survival::survfit
+    behavior (lower = NA, upper = NA when surv == 0).
     Returns dict with median, ci_low, ci_high, reached_pct, and ci_method.
     """
     t = np.asarray(times, dtype=float)
@@ -91,7 +94,7 @@ def kaplan_meier_median_greenwood(
     z = float(stats.norm.ppf(1.0 - alpha / 2.0))
     surv = 1.0
     greenwood_sum = 0.0
-    curve: list[tuple[float, float, float, float]] = []
+    curve: list[tuple[float, float, float | None, float | None]] = []
 
     for tj in unique_event_times:
         at_risk = int(np.sum(t >= tj))
@@ -103,16 +106,22 @@ def kaplan_meier_median_greenwood(
             greenwood_sum += d_j / (at_risk * (at_risk - d_j))
 
         if surv >= 1.0 - 1e-15:
-            lo, hi = 1.0, 1.0
+            lo: float | None = 1.0
+            hi: float | None = 1.0
         elif surv <= 1e-15:
-            lo, hi = 0.0, 0.0
+            # cloglog transform log(-log(S(t))) and Greenwood SE for log(S(t))
+            # are undefined when S(t) = 0; do NOT substitute [0.0, 0.0].
+            lo = None
+            hi = None
         else:
             log_s = math.log(surv)
             se_cll = math.sqrt(max(0.0, greenwood_sum)) / abs(log_s)
             cll = math.log(-log_s)
-            lo = math.exp(-math.exp(cll + z * se_cll))
-            hi = math.exp(-math.exp(cll - z * se_cll))
-        curve.append((float(tj), float(surv), float(lo), float(hi)))
+            arg_lo = cll + z * se_cll
+            arg_hi = cll - z * se_cll
+            lo = 0.0 if arg_lo > 700.0 else math.exp(-math.exp(arg_lo))
+            hi = 1.0 if arg_hi < -700.0 else math.exp(-math.exp(arg_hi))
+        curve.append((float(tj), float(surv), lo, hi))
 
     med = next((pt[0] for pt in curve if pt[1] <= 0.5 + 1e-12), None)
     if med is None:
@@ -124,8 +133,8 @@ def kaplan_meier_median_greenwood(
             "ci_method": "cloglog-greenwood",
         }
 
-    ci_low = next((pt[0] for pt in curve if pt[2] <= 0.5 + 1e-12), None)
-    ci_high = next((pt[0] for pt in curve if pt[3] <= 0.5 + 1e-12), None)
+    ci_low = next((pt[0] for pt in curve if pt[2] is not None and pt[2] <= 0.5 + 1e-12), None)
+    ci_high = next((pt[0] for pt in curve if pt[3] is not None and pt[3] <= 0.5 + 1e-12), None)
     return {
         "median": float(med),
         "ci_low": float(ci_low) if ci_low is not None else None,

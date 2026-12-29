@@ -136,6 +136,13 @@ EXPECTED_CV_CONFIGS = {
     ("shadow100_1px", "adaptive", 100, 1, 14),
 }
 
+EXPECTED_CV_OPEN_DOORWAY_CONFIGS = {
+    ("open_uniform_4px", "otsu", 0, 4, 14),
+    ("open_uniform_4px", "adaptive", 0, 4, 14),
+    ("open_shadow80_4px", "adaptive", 80, 4, 14),
+    ("open_shadow175_4px", "adaptive", 175, 4, 14),
+}
+
 EXPECTED_FLOOD_COLUMNS = [
     "test_case",
     "tick",
@@ -349,17 +356,14 @@ def validate_simulation_dataframe(rel_path: str, df: pd.DataFrame, expected_n: i
             raise AssertionError(f"{rel_path}: reroute_interval must be >= 1")
 
 
-def validate_synthetic_cv(root: Path, df: pd.DataFrame | None = None) -> dict[str, Any]:
-    """Validate data/val_cv_synthetic.csv (internal synthetic verification, NOT real photos)."""
-    rel_path = "data/val_cv_synthetic.csv"
-    if df is None:
-        full_path = root / rel_path
-        if not full_path.exists():
-            raise FileNotFoundError(f"Missing synthetic CV dataset: {rel_path}")
-        df = pd.read_csv(full_path)
-
-    if len(df) != 8:
-        raise AssertionError(f"{rel_path}: expected 8 rows, found {len(df)}")
+def _validate_cv_dataframe(
+    rel_path: str,
+    df: pd.DataFrame,
+    expected_rows: int,
+    expected_configs: set[tuple[str, str, int, int, int]],
+) -> None:
+    if len(df) != expected_rows:
+        raise AssertionError(f"{rel_path}: expected {expected_rows} rows, found {len(df)}")
     missing = [c for c in EXPECTED_CV_COLUMNS if c not in df.columns]
     if missing:
         raise AssertionError(f"{rel_path}: missing columns {missing}")
@@ -403,11 +407,23 @@ def validate_synthetic_cv(root: Path, df: pd.DataFrame | None = None) -> dict[st
                 f"{rel_path} row {idx}: iou={iou:.4f} inconsistent with PR/(P+R-PR)={expected_iou:.4f}"
             )
 
-    if configs != EXPECTED_CV_CONFIGS:
+    if configs != expected_configs:
         raise AssertionError(
-            f"{rel_path}: configuration set mismatch; missing={sorted(EXPECTED_CV_CONFIGS - configs)}, "
-            f"extra={sorted(configs - EXPECTED_CV_CONFIGS)}"
+            f"{rel_path}: configuration set mismatch; missing={sorted(expected_configs - configs)}, "
+            f"extra={sorted(configs - expected_configs)}"
         )
+
+
+def validate_synthetic_cv(root: Path, df: pd.DataFrame | None = None) -> dict[str, Any]:
+    """Validate data/val_cv_synthetic.csv (internal synthetic verification, NOT real photos)."""
+    rel_path = "data/val_cv_synthetic.csv"
+    if df is None:
+        full_path = root / rel_path
+        if not full_path.exists():
+            raise FileNotFoundError(f"Missing synthetic CV dataset: {rel_path}")
+        df = pd.read_csv(full_path)
+
+    _validate_cv_dataframe(rel_path, df, expected_rows=8, expected_configs=EXPECTED_CV_CONFIGS)
 
     return {
         "dataset": rel_path,
@@ -422,6 +438,41 @@ def validate_synthetic_cv(root: Path, df: pd.DataFrame | None = None) -> dict[st
         "note": (
             "Synthetic 360x240->60x40 renders only (not real photographed floorplans). "
             "bfs_reachable_pct=0.0 reflects the closed-border synthetic fixture with no open outer doorway gap."
+        ),
+    }
+
+
+def validate_synthetic_cv_open_doorway(root: Path, df: pd.DataFrame | None = None) -> dict[str, Any]:
+    """Validate data/val_cv_open_doorway_synthetic.csv (positive BFS reachability synthetic check)."""
+    rel_path = "data/val_cv_open_doorway_synthetic.csv"
+    if df is None:
+        full_path = root / rel_path
+        if not full_path.exists():
+            raise FileNotFoundError(f"Missing synthetic open-doorway CV dataset: {rel_path}")
+        df = pd.read_csv(full_path)
+
+    _validate_cv_dataframe(
+        rel_path, df, expected_rows=4, expected_configs=EXPECTED_CV_OPEN_DOORWAY_CONFIGS
+    )
+    min_bfs = float(df["bfs_reachable_pct"].min())
+    if min_bfs <= 0.0:
+        raise AssertionError(
+            f"{rel_path}: expected positive BFS reachability on open-doorway fixture, got min={min_bfs}"
+        )
+
+    return {
+        "dataset": rel_path,
+        "evidence_tier": "internal_synthetic_verification",
+        "rows": int(len(df)),
+        "columns": list(df.columns),
+        "methods": sorted(df["method"].unique().tolist()),
+        "shadow_drops": sorted(int(v) for v in df["shadow_drop"].unique()),
+        "stroke_widths_px": sorted(int(v) for v in df["stroke_px"].unique()),
+        "bfs_reachable_pct_min": min_bfs,
+        "bfs_reachable_pct_max": float(df["bfs_reachable_pct"].max()),
+        "note": (
+            "Separate synthetic 360x240->60x40 renders with two 3-cell outer doorway openings "
+            "exercising autoBorderDoors and positive BFS reachability (not real photographed floorplans)."
         ),
     }
 
@@ -685,6 +736,7 @@ def validate_all(root: Path) -> dict[str, Any]:
 
     # Synthetic verification datasets (internal computational checks)
     cv_audit = validate_synthetic_cv(root)
+    cv_open_audit = validate_synthetic_cv_open_doorway(root)
     flood_audit = validate_synthetic_flood(root)
 
     audit = {
@@ -709,6 +761,7 @@ def validate_all(root: Path) -> dict[str, Any]:
         "datasets": dataset_reports,
         "synthetic_verification": {
             "cv_synthetic": cv_audit,
+            "cv_open_doorway_synthetic": cv_open_audit,
             "flood_ca_200ticks": flood_audit,
         },
     }
@@ -731,8 +784,10 @@ def main() -> None:
             f"new={row['new_unique_configs']:4d} | reused={row['reused_configs']:3d}"
         )
     cv = audit["synthetic_verification"]["cv_synthetic"]
+    cvo = audit["synthetic_verification"]["cv_open_doorway_synthetic"]
     fl = audit["synthetic_verification"]["flood_ca_200ticks"]
     print(f"Synthetic CV check  : PASS ({cv['rows']} rows, bfs_reachable_pct=[{cv['bfs_reachable_pct_min']}, {cv['bfs_reachable_pct_max']}])")
+    print(f"Open-doorway CV chk : PASS ({cvo['rows']} rows, bfs_reachable_pct=[{cvo['bfs_reachable_pct_min']}, {cvo['bfs_reachable_pct_max']}])")
     print(f"Synthetic Flood chk : PASS ({fl['rows']} rows, max_rel_err={fl['max_rel_mass_error_pct']:.4e}%, max_seep={fl['max_wall_seepage_m']})")
     print(f"Wrote {out_path}")
 

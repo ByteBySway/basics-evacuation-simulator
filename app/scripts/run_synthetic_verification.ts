@@ -176,3 +176,88 @@ function makeEmptyGrid(): GridState {
   fs.writeFileSync(outCv, lines.join('\n') + '\n', 'utf8');
   console.log(`Wrote synthetic CV benchmark -> ${outCv}`);
 }
+
+// 3. Separate open-doorway synthetic CV fixture (positive BFS reachability path)
+{
+  const W = 360;
+  const H = 240;
+  const gtWall = new Uint8Array(GRID_WIDTH * GRID_HEIGHT);
+  for (let y = 0; y < GRID_HEIGHT; y++) {
+    for (let x = 0; x < GRID_WIDTH; x++) {
+      const isLeftDoor = x === 0 && y >= 19 && y <= 21;
+      const isRightDoor = x === GRID_WIDTH - 1 && y >= 19 && y <= 21;
+      const isBorder =
+        (x === 0 || x === GRID_WIDTH - 1 || y === 0 || y === GRID_HEIGHT - 1) &&
+        !isLeftDoor &&
+        !isRightDoor;
+      const isPart = x === 30 && y >= 6 && y <= 33 && y !== 20;
+      if (isBorder || isPart) gtWall[y * GRID_WIDTH + x] = 1;
+    }
+  }
+
+  function renderOpenDoorwayFloorplan(shadowDrop: number, strokePx: number): Uint8ClampedArray {
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    for (let py = 0; py < H; py++) {
+      for (let px = 0; px < W; px++) {
+        const gx = Math.floor(px / 6);
+        const gy = Math.floor(py / 6);
+        const lx = px % 6;
+        const ly = py % 6;
+        const bg = Math.max(40, Math.round(245 - shadowDrop * (px / (W - 1))));
+        let isInk = false;
+        if (gtWall[gy * GRID_WIDTH + gx] === 1) {
+          if (gx === 0 || gx === GRID_WIDTH - 1 || gy === 0 || gy === GRID_HEIGHT - 1) {
+            isInk = lx < strokePx || ly < strokePx;
+          } else {
+            isInk = lx < strokePx;
+          }
+        }
+        const val = isInk ? Math.max(5, bg - 180) : bg;
+        const idx = (py * W + px) * 4;
+        rgba[idx] = val;
+        rgba[idx + 1] = val;
+        rgba[idx + 2] = val;
+        rgba[idx + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+
+  const lines = ['condition,method,shadow_drop,stroke_px,bias_pct,precision,recall,f1,iou,bfs_reachable_pct'];
+  const openConfigs: { cond: string; method: 'adaptive' | 'otsu'; drop: number; stroke: number; bias: number }[] = [
+    { cond: 'open_uniform_4px', method: 'otsu', drop: 0, stroke: 4, bias: 14 },
+    { cond: 'open_uniform_4px', method: 'adaptive', drop: 0, stroke: 4, bias: 14 },
+    { cond: 'open_shadow80_4px', method: 'adaptive', drop: 80, stroke: 4, bias: 14 },
+    { cond: 'open_shadow175_4px', method: 'adaptive', drop: 175, stroke: 4, bias: 14 },
+  ];
+
+  for (const cfg of openConfigs) {
+    const rgba = renderOpenDoorwayFloorplan(cfg.drop, cfg.stroke);
+    const res = analyzeHighResFloorplan(rgba, W, H, {
+      cvMode: cfg.method,
+      adaptiveBiasPct: cfg.bias,
+      autoBorderDoors: true,
+      denoiseSpeckles: true,
+    });
+    let tp = 0, fp = 0, fn = 0;
+    for (let y = 0; y < GRID_HEIGHT; y++) {
+      for (let x = 0; x < GRID_WIDTH; x++) {
+        const pred = res.scenario.layout[y][x] === '#' ? 1 : 0;
+        const gt = gtWall[y * GRID_WIDTH + x];
+        if (pred === 1 && gt === 1) tp++;
+        else if (pred === 1 && gt === 0) fp++;
+        else if (pred === 0 && gt === 1) fn++;
+      }
+    }
+    const prec = tp + fp > 0 ? tp / (tp + fp) : 0;
+    const rec = tp + fn > 0 ? tp / (tp + fn) : 0;
+    const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0;
+    const iou = tp + fp + fn > 0 ? tp / (tp + fp + fn) : 0;
+    lines.push(
+      `${cfg.cond},${cfg.method},${cfg.drop},${cfg.stroke},${cfg.bias},${prec.toFixed(4)},${rec.toFixed(4)},${f1.toFixed(4)},${iou.toFixed(4)},${res.audit.reachableFloorPct.toFixed(1)}`
+    );
+  }
+  const outOpenCv = path.join(DATA_DIR, 'val_cv_open_doorway_synthetic.csv');
+  fs.writeFileSync(outOpenCv, lines.join('\n') + '\n', 'utf8');
+  console.log(`Wrote synthetic open-doorway CV benchmark -> ${outOpenCv}`);
+}

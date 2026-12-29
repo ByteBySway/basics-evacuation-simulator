@@ -28,6 +28,7 @@ jobs:
           cp data/sweep_lambda_mu.csv /tmp/basics_baseline/data/
           cp data/val_holdout_seeds.csv /tmp/basics_baseline/data/
           cp data/val_cv_synthetic.csv /tmp/basics_baseline/data/
+          cp data/val_cv_open_doorway_synthetic.csv /tmp/basics_baseline/data/
           cp data/val_flood_ca_200ticks.csv /tmp/basics_baseline/data/
 
       - name: Install pinned Node and Python dependencies

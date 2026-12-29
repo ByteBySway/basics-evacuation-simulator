@@ -312,6 +312,38 @@
       "bfs_reachable_pct_max": 0.0,
       "note": "Synthetic 360x240->60x40 renders only (not real photographed floorplans). bfs_reachable_pct=0.0 reflects the closed-border synthetic fixture with no open outer doorway gap."
     },
+    "cv_open_doorway_synthetic": {
+      "dataset": "data/val_cv_open_doorway_synthetic.csv",
+      "evidence_tier": "internal_synthetic_verification",
+      "rows": 4,
+      "columns": [
+        "condition",
+        "method",
+        "shadow_drop",
+        "stroke_px",
+        "bias_pct",
+        "precision",
+        "recall",
+        "f1",
+        "iou",
+        "bfs_reachable_pct"
+      ],
+      "methods": [
+        "adaptive",
+        "otsu"
+      ],
+      "shadow_drops": [
+        0,
+        80,
+        175
+      ],
+      "stroke_widths_px": [
+        4
+      ],
+      "bfs_reachable_pct_min": 100.0,
+      "bfs_reachable_pct_max": 100.0,
+      "note": "Separate synthetic 360x240->60x40 renders with two 3-cell outer doorway openings exercising autoBorderDoors and positive BFS reachability (not real photographed floorplans)."
+    },
     "flood_ca_200ticks": {
       "dataset": "data/val_flood_ca_200ticks.csv",
       "evidence_tier": "internal_synthetic_verification",
