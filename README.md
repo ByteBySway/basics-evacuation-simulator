@@ -130,6 +130,6 @@ All benchmark evacuation layouts, flood-conservation checks, and computer-vision
 
 ## License, Archival & Citation
 
-- **Software License:** MIT License (`LICENSE`, Copyright (c) 2026 Suryansh Kabisatpathy).
-- **Dataset Licensing:** Generated synthetic datasets and figures in `data/` and `analysis/` are currently included under the repository archive metadata (`.zenodo.json` sets MIT). All authors should confirm prior to journal submission whether MIT or a dedicated data license (e.g., CC-BY-4.0) applies to the datasets.
+- **Software License:** [MIT License](LICENSE) (`Copyright (c) 2026 Suryansh Kabisatpathy and Swayangjeet Nayak`).
+- **Dataset & Figure License:** [CC-BY-4.0](DATA_LICENSE) (`Creative Commons Attribution 4.0 International`, `Copyright (c) 2026 Suryansh Kabisatpathy and Swayangjeet Nayak`) applies to generated datasets (`data/`, `app/benchmark_results.csv`), tables/audit records (`analysis/*.csv`, `analysis/*.json`), figures (`analysis/figures/`), and `supplementary/` documentation. Note: `.zenodo.json` retains `license: "MIT"` at the top level for the software deposit, with dual licensing explicitly stated in its description.
 - **Citation & Permanent Archive:** See [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json). A permanent Zenodo DOI will be added here and in `CITATION.cff` once the release tag is archived via Zenodo-GitHub integration.
