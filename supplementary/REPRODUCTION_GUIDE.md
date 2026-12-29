@@ -38,7 +38,8 @@ All simulation outputs are capped at `maxTicks = 280` (`τ = 140.0 s` at `Δt = 
 | `data/sweep_lambda_mu.csv` | 300 | KV School x `dynamic`, `lambda in {0, 5, 11, 22, 40}` x `mu in {0, 0.5, 1.5, 3.0}` | `S1[0..14]` |
 | `data/val_holdout_seeds.csv` | 900 | 3 layouts x `static_pef`, `dynamic_tuned`, `dynamic_universal` | `S2[0..99]` |
 | `data/val_flood_ca_200ticks.csv` | 22 | Synthetic hydrostatic check (`flat_basin`, `solid_barrier`) | deterministic |
-| `data/val_cv_synthetic.csv` | 8 | Synthetic `360x240 -> 60x40` CV renders (shadow `0-175`, stroke `1-4 px`) | deterministic |
+| `data/val_cv_synthetic.csv` | 8 | Synthetic `360x240 -> 60x40` CV renders (closed border; shadow `0-175`, stroke `1-4 px`) | deterministic |
+| `data/val_cv_open_doorway_synthetic.csv` | 4 | Synthetic `360x240 -> 60x40` open-doorway CV renders (positive BFS reachability) | deterministic |
 
 > **Accounting note**: The 4,200 executed CSV rows across the 6 simulation files comprise **3,425 unique `(scenario, seed, mode, N, k, alpha, beta, lambda, mu, h_crit)` configurations** and **775 repeated cross-table executions**. These are execution records, not 4,200 independent observations.
 
@@ -52,7 +53,7 @@ npm test
 npm run build
 npx tsx scripts/run_synthetic_verification.ts
 ```
-Expected: `27/27` Vitest unit and regression tests pass, single-file production bundle builds cleanly (`dist/index.html`), and regenerated `data/val_cv_synthetic.csv` and `data/val_flood_ca_200ticks.csv` match committed artifacts byte-for-byte (LF-normalized).
+Expected: `27/27` Vitest unit and regression tests pass, single-file production bundle builds cleanly (`dist/index.html`), and regenerated `data/val_cv_synthetic.csv`, `data/val_cv_open_doorway_synthetic.csv`, and `data/val_flood_ca_200ticks.csv` match committed artifacts byte-for-byte (LF-normalized).
 
 ### Step 2: Regenerate All 4,200 Simulation Records (Optional - CSVs Already Included)
 ```bash
@@ -78,4 +79,4 @@ Expected outputs:
 - Console printout of **Table IV** and **Table V**, plus `analysis/table_iv.csv` and `analysis/table_v.csv`
 - `analysis/survival_stats.json` (strict JSON with `allow_nan=False`, cloglog Greenwood KM 95% CIs, restricted/capped `T95` test scope metadata)
 - `analysis/figures/fig3_primary_benchmark.png` through `fig6_scalability.png`
-- `18/18` Python unit/regression tests passing and `16/16` SHA-256 checksums verified (complete manifest coverage, no duplicates, no unexpected paths)
+- `18/18` Python unit/regression tests passing and `17/17` SHA-256 checksums verified (complete manifest coverage, no duplicates, no unexpected paths)

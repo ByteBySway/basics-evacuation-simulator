@@ -29,11 +29,16 @@ jobs:
         run: |
           mkdir -p /tmp/basics_syn_baseline/data
           cp data/val_cv_synthetic.csv /tmp/basics_syn_baseline/data/val_cv_synthetic.csv
+          cp data/val_cv_open_doorway_synthetic.csv /tmp/basics_syn_baseline/data/val_cv_open_doorway_synthetic.csv
           cp data/val_flood_ca_200ticks.csv /tmp/basics_syn_baseline/data/val_flood_ca_200ticks.csv
           (cd app && npx tsx scripts/run_synthetic_verification.ts)
           python3 - <<'PY'
           from pathlib import Path
-          for rel in ("data/val_cv_synthetic.csv", "data/val_flood_ca_200ticks.csv"):
+          for rel in (
+              "data/val_cv_synthetic.csv",
+              "data/val_cv_open_doorway_synthetic.csv",
+              "data/val_flood_ca_200ticks.csv",
+          ):
               base = Path("/tmp/basics_syn_baseline") / rel
               regen = Path(rel)
               b_txt = base.read_bytes().replace(b"\r\n", b"\n")

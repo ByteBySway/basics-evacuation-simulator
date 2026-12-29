@@ -1,0 +1,5 @@
+condition,method,shadow_drop,stroke_px,bias_pct,precision,recall,f1,iou,bfs_reachable_pct
+open_uniform_4px,otsu,0,4,14,1.0000,0.9816,0.9907,0.9816,100.0
+open_uniform_4px,adaptive,0,4,14,1.0000,0.9816,0.9907,0.9816,100.0
+open_shadow80_4px,adaptive,80,4,14,1.0000,0.9816,0.9907,0.9816,100.0
+open_shadow175_4px,adaptive,175,4,14,1.0000,0.9816,0.9907,0.9816,100.0

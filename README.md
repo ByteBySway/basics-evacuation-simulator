@@ -58,7 +58,7 @@ These timings are **hardware-dependent headless engine averages** excluding Canv
 | Directory | Description |
 | :--- | :--- |
 | `app/` | Vite + React + TypeScript simulation engine, 27-test Vitest suite (`16` engine + `11` regression), benchmark & synthetic verification scripts, and `benchmark_results.csv` (600 runs). |
-| `data/` | Supplementary Monte Carlo CSVs (`ablation_5mode.csv`, `sweep_reroute_k.csv`, `sweep_crowd_N.csv`, `sweep_lambda_mu.csv`, `val_holdout_seeds.csv`), synthetic verification CSVs (`val_flood_ca_200ticks.csv`, `val_cv_synthetic.csv`), and `CHECKSUMS.sha256`. |
+| `data/` | Supplementary Monte Carlo CSVs (`ablation_5mode.csv`, `sweep_reroute_k.csv`, `sweep_crowd_N.csv`, `sweep_lambda_mu.csv`, `val_holdout_seeds.csv`), synthetic verification CSVs (`val_flood_ca_200ticks.csv`, `val_cv_synthetic.csv`, `val_cv_open_doorway_synthetic.csv`), and `CHECKSUMS.sha256`. |
 | `analysis/` | Python statistical analysis (`survival_analysis.py`), figure generator (`generate_figures.py`), dataset validator (`validate_datasets.py`), strict manifest verifier (`verify_checksums.py`), deterministic reproduction comparator (`compare_reproduction.py`), unit/regression tests (`test_statistics.py`), pinned `requirements.txt`, `survival_stats.json`, `dataset_audit.json`, Tables IV-V CSVs, and Figures 3-6. |
 | `supplementary/` | `REPRODUCTION_GUIDE.md`, `DATA_DICTIONARY.md`, `ENVIRONMENT.md`, `AUDIT_REPORT.md`, and verified clean-clone reproduction record `full_reproduction_audit_8433e82.json`. |
 | `docs-site/` | Static interactive documentation site deployed at `basics-escape.vercel.app`. |
@@ -75,7 +75,7 @@ These timings are **hardware-dependent headless engine averages** excluding Canv
 - `data/sweep_crowd_N.csv` - 540 occupant scalability runs (`N` in `{50, 100, 150, 200, 300, 400}`, 15 `S1` seeds/scenario x 2 modes).
 - `data/sweep_lambda_mu.csv` - 300 routing parameter sensitivity runs (KV School 5x4 `(lambda, mu)` grid, 15 `S1` seeds/cell).
 - `data/val_holdout_seeds.csv` - 900 held-out random-seed robustness runs (3 scenarios x 100 disjoint `S2` seeds x 3 arms).
-- `data/val_flood_ca_200ticks.csv` (22 rows) & `data/val_cv_synthetic.csv` (8 rows) - **internal synthetic verification** checks for Flood CA hydrostatic mass conservation and `360x240 -> 60x40` CV thresholding (not empirical physical validation).
+- `data/val_flood_ca_200ticks.csv` (22 rows), `data/val_cv_synthetic.csv` (8 rows, closed border), & `data/val_cv_open_doorway_synthetic.csv` (4 rows, open doorways with `100.0%` BFS reachability) - **internal synthetic verification** checks for Flood CA hydrostatic mass conservation and `360x240 -> 60x40` CV thresholding (not empirical physical validation).
 
 The reported 4,200 simulation CSV executions comprise **3,425 unique seed-parameter configurations** and **775 repeated cross-table executions** (600 shared between `benchmark_results.csv` and `ablation_5mode.csv`, 40 default `k=5` runs, 90 default-`N` runs, and 45 `(lambda, mu)` overlaps at `(22, 1.5)`, `(0, 1.5)`, and `(22, 0)`). These are execution records, not 4,200 independent observations.
 

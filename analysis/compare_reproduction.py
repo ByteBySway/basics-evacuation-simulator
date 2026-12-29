@@ -31,6 +31,7 @@ SIMULATION_DATASETS = [
 
 SYNTHETIC_DATASETS = [
     "data/val_cv_synthetic.csv",
+    "data/val_cv_open_doorway_synthetic.csv",
     "data/val_flood_ca_200ticks.csv",
 ]
 

@@ -32,7 +32,8 @@ This repository explicitly separates three distinct levels of evidence:
 
 1. **Internal synthetic verification** (included and CI-verified):
    - `data/val_flood_ca_200ticks.csv` (22 rows): closed-boundary hydrostatic Flood CA check (`flat_basin`, `solid_barrier`, zero rain, zero exits; max relative mass error `4.2344e-6%`, wall seepage `0.000000 m`).
-   - `data/val_cv_synthetic.csv` (8 rows): synthetic `360x240 -> 60x40` floorplan renders across shadow drops `0-175` and stroke widths `1-4 px`. Precision/recall/F1/IoU are mathematically consistent. Note that `bfs_reachable_pct = 0.0` across all 8 rows because the synthetic fixture renders solid ink borders on all 4 outer edges with no open doorway gap.
+   - `data/val_cv_synthetic.csv` (8 rows): synthetic `360x240 -> 60x40` floorplan renders across shadow drops `0-175` and stroke widths `1-4 px`. Precision/recall/F1/IoU are mathematically consistent. Note that `bfs_reachable_pct = 0.0` across all 8 rows because the closed-border synthetic fixture renders solid ink borders on all 4 outer edges with no open doorway gap.
+   - `data/val_cv_open_doorway_synthetic.csv` (4 rows): separate synthetic `360x240 -> 60x40` open-doorway fixture with two 3-cell outer doorway openings exercising `autoBorderDoors` and positive BFS reachability (`bfs_reachable_pct = 100.0%`, `precision = 1.0000`, `recall = 0.9816`, `f1 = 0.9907`, `iou = 0.9816` across uniform `otsu`, uniform `adaptive`, shadow `80`, and shadow `175` `4 px` renders).
 2. **Published reference comparisons** (reported in the accompanying manuscript, not empirically re-collected in this repository):
    - Literature reference comparisons such as Weidmann speed-density and doorway-flow curves (where the uncalibrated crowd CA exhibits notable deviations documented as a primary limitation in the paper) and software V&V standards (ISO 20414:2020, NIST Technical Note 1822).
 3. **Independent external validation** (not included in this release):
@@ -41,11 +42,13 @@ This repository explicitly separates three distinct levels of evidence:
 ## 4. Statistical Methodology & Corrections (`analysis/survival_analysis.py`)
 - **Strict JSON**: Zero-variance `PeakRho` paired t-test (`kv_school_campus`, all differences `0.0`) is emitted as JSON `null` with an explanatory `t_test_p_rho_note` (`allow_nan=False`).
 - **Paired event-order chi-square**: Accurately named `paired_event_order_chi2()` (not Mantel-Haenszel), recording `dyn_first`, `stat_first`, `ties`, `df=1`, `continuity_corrected=True`, formula, and assumptions.
-- **Kaplan-Meier median 95% CI upgrade**: `kaplan_meier_median_greenwood()` now uses the **complementary log-log (cloglog) transformed Greenwood band** with the right-continuous step-function inversion convention (`median = min{t : S(t) <= 0.5}`, `ci_low = min{t : L(t) <= 0.5}`, `ci_high = min{t : U(t) <= 0.5}`, matching the `survival::survfit(conf.type='log-log')` formula; R itself was not installed in the audit container, so verification uses exact analytical unit tests). Fixing the previous `above_candidates[-1]` inversion shifted the four estimable dynamic upper bounds by `+1` tick:
-  - `kv_school_campus` dynamic `T95`: `78.0 [76, 82]` (was `[76, 81]`)
-  - `odisha_flood_ward` dynamic `T95`: `94.0 [93, 95]` (was `[93, 94]`)
-  - `crowd_hall` dynamic `T95`: `83.0 [83, 84]` (was `[83, 83]`)
-  - `crowd_hall` dynamic `T100`: `95.0 [94, 96]` (was `[94, 95]`)
+- **Kaplan-Meier median 95% CI upgrade & zero-survival fix**: `kaplan_meier_median_greenwood()` uses the **complementary log-log (cloglog) transformed Greenwood band** with the right-continuous step-function inversion convention (`median = min{t : S(t) <= 0.5}`, `ci_low = min{t : L(t) is defined and L(t) <= 0.5}`, `ci_high = min{t : U(t) is defined and U(t) <= 0.5}`, matching the `survival::survfit(conf.type='log-log')` formula; R itself was not installed in the audit container, so verification uses exact analytical unit tests).
+  - **Zero-survival boundary fix**: When `S(t)` reaches `0`, the cloglog transform and Greenwood SE for `log(S(t))` are undefined; the implementation now emits `None` (`NA`) instead of substituting `[0.0, 0.0]`. On the all-events tie test `[10, 10, 20, 30, 40, 50]`, `U(40) = 0.5168 > 0.5` and `S(50) = 0`, so the expected upper median CI is now `None` (`NA`) rather than `50.0`. Additional boundary tests cover zero Greenwood variance (`[10, 10, 10]`), finite upper CI crossing before `S=0` (12 events), tied events+censoring at the same timestamp, and all-censored inputs.
+  - **Impact on repository results**: None of `table_iv.csv`, `table_v.csv`, `survival_stats.json`, or Figures 3–6 changed numerically under the zero-survival fix (in both all-events dynamic `T95` curves, `U(t)` crosses `0.5` well before `S(t) = 0`):
+    - `kv_school_campus` dynamic `T95`: `78.0 [76, 82]`
+    - `odisha_flood_ward` dynamic `T95`: `94.0 [93, 95]`
+    - `crowd_hall` dynamic `T95`: `83.0 [83, 84]`
+    - `crowd_hall` dynamic `T100`: `95.0 [94, 96]`
 - **Restricted/capped `T95` test scope**: Exact sign tests, Wilcoxon signed-rank tests, and `paired_event_order_chi2()` applied to capped `T95` (`tau = 280` ticks) explicitly evaluate the **paired restricted/capped endpoint**, not independent censoring-aware survival tests.
 
 ## 5. Performance-Claim Audit (`"Sub-Millisecond"`)
@@ -61,12 +64,15 @@ Dynamic per-scenario sum means: `kv_school_campus = 0.4358 ms`, `odisha_flood_wa
 ## 6. Software, Statistical & Checksum Verification
 - **TypeScript tests**: `27/27` Vitest unit and regression tests (`16` in `app/tests/engine.test.ts` + `11` in `app/tests/repair_regressions.test.ts`).
 - **Production build**: `tsc --noEmit && vite build` succeeds cleanly.
-- **Synthetic CV/Flood regeneration**: Verified byte-for-byte deterministic (LF-normalized) in CI (`build-and-test`).
-- **Full clean-clone reproduction**: Verified via GitHub Actions `full-reproduction.yml` (run [`52529854504`](https://github.com/ByteBySway/basics-evacuation-simulator/actions/runs/52529854504) on commit `8433e828a6641cb7a6e66f3ff8b45143700d8d04`, Ubuntu x86_64, Node `v22.24.0`, Python `3.13.18`): **all 4,200 simulation rows + 30 synthetic verification rows** regenerated with `all_deterministic_fields_matched: true` (machine-readable record saved at `supplementary/full_reproduction_audit_8433e82.json`). Host-dependent `mean_stage*_ms` timings varied as expected (e.g., `benchmark_results.csv` overall mean `0.086 + 0.096 + 0.028 = 0.210 ms/tick` on the runner vs. `0.191 + 0.150 + 0.032 = 0.373 ms/tick` baseline).
-- **Python tests**: `18/18` unit, validator, synthetic-check, manifest-integrity, and table-to-JSON consistency tests (`analysis/test_statistics.py`).
-- **Checksums**: `16/16` tracked artifacts strictly verified via `python analysis/verify_checksums.py --verify` (complete manifest coverage, zero duplicates, zero unexpected paths, LF-normalized text hashing; never auto-regenerated in CI).
+- **Synthetic CV/Flood regeneration**: Verified byte-for-byte deterministic (LF-normalized) in CI (`build-and-test`) across all 3 synthetic fixtures (`val_cv_synthetic.csv`, `val_cv_open_doorway_synthetic.csv`, `val_flood_ca_200ticks.csv`).
+- **Full clean-clone reproduction (fork proof; canonical upstream rerun pending)**: Verified via GitHub Actions `full-reproduction.yml` on fork run [`52529854504`](https://github.com/ByteBySway/basics-evacuation-simulator/actions/runs/52529854504) at ancestor commit `8433e828a6641cb7a6e66f3ff8b45143700d8d04` (Ubuntu x86_64, Node `v22.24.0`, Python `3.13.18`): **all 4,200 simulation rows + 30 original synthetic verification rows** regenerated with `all_deterministic_fields_matched: true` (record saved at `supplementary/full_reproduction_audit_8433e82.json`). Host-dependent `mean_stage*_ms` timings varied as expected (`benchmark_results.csv` overall mean `0.086 + 0.096 + 0.028 = 0.210 ms/tick` on runner vs. `0.191 + 0.150 + 0.032 = 0.373 ms/tick` baseline). A canonical rerun from `Suryansh7174/basics-evacuation-simulator:main` after merging this PR will supersede the fork provenance.
+- **Python tests**: `18/18` unit, validator, synthetic-check, manifest-integrity, and table-to-JSON consistency tests (`analysis/test_statistics.py`), including expanded KM zero-survival/tie/censoring boundary tests and open-doorway CV checks.
+- **Checksums**: `17/17` tracked artifacts strictly verified via `python analysis/verify_checksums.py --verify` (complete manifest coverage, zero duplicates, zero unexpected paths, LF-normalized text hashing; never auto-regenerated in CI).
 
-## 7. Remaining Manual Release Actions
-1. **Zenodo archival DOI**: Connect the repository to Zenodo and archive the chosen release tag (e.g., `v1.2.0` at merged `main`) to mint a permanent DOI, then add it to `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
-2. **Dataset licensing confirmation**: Confirm with all authors whether MIT (currently declared in `.zenodo.json`) or a dedicated data license (e.g., CC-BY-4.0) is intended for the research datasets.
-3. **Author surname spelling**: Confirmed as **`Suryansh Kabisatpathy`** (matching `LICENSE`, `CITATION.cff`, `.zenodo.json`, and updated manuscript).
+## 7. Remaining Manual Release Actions (Repository Owner / Authors)
+1. **Canonical full-reproduction run**: Dispatch `.github/workflows/full-reproduction.yml` directly on `Suryansh7174/basics-evacuation-simulator` (`main`) after merging this PR and archive its JSON artifact.
+2. **Branch protection on `main`**: Enable GitHub branch protection requiring pull requests, passing `build-and-test` and `python-reproducibility` status checks, and blocking force pushes and branch deletion. Keep tag `v1.1.0` untouched.
+3. **Dataset licensing confirmation**: Confirm with both authors whether MIT (currently declared in `.zenodo.json`) or a dedicated data license (e.g., CC-BY-4.0) is intended for the research datasets before minting the permanent archive.
+4. **Zenodo archival DOI & metadata sync**: Cut a new release tag (e.g., `v1.2.0`) after merging, connect GitHub to Zenodo to mint a permanent DOI, and synchronize version, DOI, authors, and title across `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
+5. **External R check (optional)**: Independently confirm `kaplan_meier_median_greenwood()` boundary cases against R's `survival::survfit(..., conf.type="log-log")` in an environment with R installed.
+6. **Author surname spelling**: Confirmed as **`Suryansh Kabisatpathy`** (matching `LICENSE`, `CITATION.cff`, `.zenodo.json`, and updated manuscript).
