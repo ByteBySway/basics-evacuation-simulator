@@ -9,6 +9,7 @@ import {
 import { SimulationInstance, generateAgentSpawns } from './engine/simulation.ts';
 import { trialsToCSV } from './engine/monteCarlo.ts';
 import { createGridStateFromScenario, exportScenarioFromGrid, validateScenario } from './scenarios/schema.ts';
+import { auditLayoutReachability } from './scenarios/imageMapImporter.ts';
 import { BUNDLED_SCENARIOS } from './scenarios/index.ts';
 import { WorkerRequest, WorkerResponse } from './typesWorkerBridge.ts';
 import MonteCarloWorker from './workers/monteCarloWorker.ts?worker&inline';
@@ -103,6 +104,9 @@ export const App: React.FC = () => {
   });
   const [mcResult, setMcResult] = useState<MonteCarloResult | null>(null);
 
+  const paramsRef = useRef<SimulationParams>(params);
+  paramsRef.current = params;
+
   const syncTelemetrySnapshots = useCallback(() => {
     const pair = simsRef.current;
     if (!pair) return;
@@ -128,44 +132,54 @@ export const App: React.FC = () => {
     const nextParams = { ...next.defaultParams };
     setActiveScenarioId(next.id);
     setParams(nextParams);
+    paramsRef.current = nextParams;
     setMcResult(null);
     resetSimulation(next, nextParams);
   };
 
+  // Pure state update: mutate simulation refs & sync telemetry outside setParams updater (StrictMode-safe)
   const handleChangeParams = useCallback(
     (patch: Partial<SimulationParams>) => {
-      setParams((prev) => {
-        const next = { ...prev, ...patch };
-        if (patch.agentCount !== undefined && patch.agentCount !== prev.agentCount) {
-          simsRef.current = buildPairedSims(activeScenario, next, DEFAULT_SEED);
-          setDynamicTelemetry({ ...simsRef.current.dynamicSim.lastTelemetry });
-          setStaticTelemetry({ ...simsRef.current.staticSim.lastTelemetry });
-          setDynamicCurve([...simsRef.current.dynamicSim.curveHistory]);
-          setStaticCurve([...simsRef.current.staticSim.curveHistory]);
-          setRenderVersion((v) => v + 1);
-        } else if (simsRef.current) {
-          simsRef.current.dynamicSim.updateParams(patch);
-          simsRef.current.staticSim.updateParams(patch);
-        }
-        return next;
-      });
+      const prev = paramsRef.current;
+      const next = { ...prev, ...patch };
+      paramsRef.current = next;
+      setParams(next);
+
+      if (patch.agentCount !== undefined && patch.agentCount !== prev.agentCount) {
+        setRunning(false);
+        simsRef.current = buildPairedSims(activeScenario, next, DEFAULT_SEED);
+        syncTelemetrySnapshots();
+      } else if (simsRef.current) {
+        simsRef.current.dynamicSim.updateParams(patch);
+        simsRef.current.staticSim.updateParams(patch);
+        setRenderVersion((v) => v + 1);
+      }
     },
-    [activeScenario]
+    [activeScenario, syncTelemetrySnapshots]
   );
 
   const stepBothOnce = useCallback(() => {
     const pair = simsRef.current;
     if (!pair) return;
-    if (!pair.dynamicSim.isComplete) pair.dynamicSim.step();
-    if (splitScreen && !pair.staticSim.isComplete) pair.staticSim.step();
+    if (!pair.dynamicSim.isStopped) pair.dynamicSim.step();
+    if (splitScreen && !pair.staticSim.isStopped) pair.staticSim.step();
     syncTelemetrySnapshots();
-    if (pair.dynamicSim.isComplete && (!splitScreen || pair.staticSim.isComplete)) {
+    if (pair.dynamicSim.isStopped && (!splitScreen || pair.staticSim.isStopped)) {
       setRunning(false);
     }
   }, [splitScreen, syncTelemetrySnapshots]);
 
-  // Locked 60 FPS Render + Fixed-Interval Simulation Loop
+  // Fixed-interval simulation + smooth 60 FPS interpolation loop ONLY while running
+  // (Paused redraws are handled reactively by SimulationCanvas useEffect on renderVersion/props)
   useEffect(() => {
+    if (!running) {
+      dynamicCanvasRef.current?.redraw(1);
+      if (splitScreen) {
+        staticCanvasRef.current?.redraw(1);
+      }
+      return;
+    }
+
     let rafId = 0;
     let lastFrameTime = performance.now();
     let tickAccum = 0;
@@ -185,21 +199,22 @@ export const App: React.FC = () => {
       }
 
       const pair = simsRef.current;
-      if (running && pair) {
+      let shouldStop = false;
+      if (pair) {
         tickAccum += dt;
         let stepped = false;
         while (tickAccum >= TICK_INTERVAL_MS) {
           tickAccum -= TICK_INTERVAL_MS;
-          if (!pair.dynamicSim.isComplete) {
+          if (!pair.dynamicSim.isStopped) {
             pair.dynamicSim.step();
             stepped = true;
           }
-          if (splitScreen && !pair.staticSim.isComplete) {
+          if (splitScreen && !pair.staticSim.isStopped) {
             pair.staticSim.step();
             stepped = true;
           }
-          if (pair.dynamicSim.isComplete && (!splitScreen || pair.staticSim.isComplete)) {
-            setRunning(false);
+          if (pair.dynamicSim.isStopped && (!splitScreen || pair.staticSim.isStopped)) {
+            shouldStop = true;
             tickAccum = 0;
             break;
           }
@@ -212,19 +227,17 @@ export const App: React.FC = () => {
           setStaticCurve([...pair.staticSim.curveHistory]);
         }
 
-        const interp = Math.min(1, tickAccum / TICK_INTERVAL_MS);
+        const interp = shouldStop ? 1 : Math.min(1, tickAccum / TICK_INTERVAL_MS);
         dynamicCanvasRef.current?.redraw(interp);
         if (splitScreen) {
           staticCanvasRef.current?.redraw(interp);
         }
-      } else {
-        // Keep 60 FPS canvas responsiveness even when paused/idle for telemetry continuity
-        dynamicCanvasRef.current?.redraw(1);
-        if (splitScreen) {
-          staticCanvasRef.current?.redraw(1);
-        }
       }
 
+      if (shouldStop) {
+        setRunning(false);
+        return;
+      }
       rafId = requestAnimationFrame(frame);
     };
 
@@ -232,7 +245,7 @@ export const App: React.FC = () => {
     return () => cancelAnimationFrame(rafId);
   }, [running, splitScreen]);
 
-  // Judge Tap Hazard / Exit Toggle / Inspect Handler (mirrors symmetrically onto Split-Screen)
+  // Interactive hazard / exit toggle / inspect handler (mirrors symmetrically onto Split-Screen)
   const handleCellInteract = useCallback(
     (x: number, y: number, isDrag: boolean) => {
       const pair = simsRef.current;
@@ -259,17 +272,15 @@ export const App: React.FC = () => {
 
   // Ensure Static catches up if user toggles Split-Screen mid-run
   const handleToggleSplit = () => {
-    setSplitScreen((prev) => {
-      const next = !prev;
-      if (next && simsRef.current) {
-        const targetTick = simsRef.current.dynamicSim.tick;
-        while (simsRef.current.staticSim.tick < targetTick && !simsRef.current.staticSim.isComplete) {
-          simsRef.current.staticSim.step();
-        }
-        syncTelemetrySnapshots();
+    const next = !splitScreen;
+    setSplitScreen(next);
+    if (next && simsRef.current) {
+      const targetTick = simsRef.current.dynamicSim.tick;
+      while (simsRef.current.staticSim.tick < targetTick && !simsRef.current.staticSim.isStopped) {
+        simsRef.current.staticSim.step();
       }
-      return next;
-    });
+      syncTelemetrySnapshots();
+    }
   };
 
   // Web Worker cleanup
@@ -348,13 +359,26 @@ export const App: React.FC = () => {
       const text = await file.text();
       const parsed = JSON.parse(text);
       const valid = validateScenario(parsed);
-      setImportError(null);
+      const audit = auditLayoutReachability(valid.layout);
+      if (audit.sealedExitGroups > 0 || audit.reachableFloorPct === 0) {
+        setImportError(
+          `Warning: Imported layout has ${audit.sealedExitGroups} sealed exit group(s) and ` +
+          `${audit.reachableFloorPct.toFixed(1)}% reachable floor area.`
+        );
+      } else if (audit.unreachableFloorCells > 0) {
+        setImportError(
+          `Note: ${audit.unreachableFloorCells} floor cell(s) cannot reach any EXIT/SHELTER.`
+        );
+      } else {
+        setImportError(null);
+      }
       setScenarios((prev) => {
         const filtered = prev.filter((s) => s.id !== valid.id);
         return [...filtered, valid];
       });
       setActiveScenarioId(valid.id);
       const nextParams = { ...valid.defaultParams };
+      paramsRef.current = nextParams;
       setParams(nextParams);
       setMcResult(null);
       resetSimulation(valid, nextParams);
@@ -373,6 +397,7 @@ export const App: React.FC = () => {
     });
     setActiveScenarioId(validated.id);
     const nextParams = { ...validated.defaultParams };
+    paramsRef.current = nextParams;
     setParams(nextParams);
     setMcResult(null);
     resetSimulation(validated, nextParams);
@@ -495,6 +520,28 @@ export const App: React.FC = () => {
               {dynamicTelemetry.trappedCount}
             </span>
           </div>
+          <div className="metric-chip">
+            <span className="metric-chip-label">Status</span>
+            <span
+              className={`metric-chip-val ${
+                dynamicTelemetry.completionStatus === 'evacuated'
+                  ? 'is-safe'
+                  : dynamicTelemetry.completionStatus === 'trapped' ||
+                    dynamicTelemetry.completionStatus === 'time_limit'
+                  ? 'is-danger'
+                  : ''
+              }`}
+              data-testid="status-readout"
+            >
+              {dynamicTelemetry.completionStatus === 'evacuated'
+                ? 'Evacuated'
+                : dynamicTelemetry.completionStatus === 'trapped'
+                ? 'Trapped'
+                : dynamicTelemetry.completionStatus === 'time_limit'
+                ? 'Time limit'
+                : 'Active'}
+            </span>
+          </div>
           <a
             href="https://basics-escape.vercel.app/"
             target="_blank"
@@ -518,6 +565,7 @@ export const App: React.FC = () => {
                     <div className="canvas-frame-stats tabular">
                       <span>Evac: {staticTelemetry.evacuationRatePct.toFixed(1)}%</span>
                       <span>Trap: {staticTelemetry.trappedCount}</span>
+                      <span>Active: {staticTelemetry.activeCount}</span>
                       <span>T95: {staticTelemetry.t95Tick ?? '--'}</span>
                     </div>
                   </div>
@@ -543,6 +591,7 @@ export const App: React.FC = () => {
                   <div className="canvas-frame-stats tabular">
                     <span>Evac: {dynamicTelemetry.evacuationRatePct.toFixed(1)}%</span>
                     <span>Trap: {dynamicTelemetry.trappedCount}</span>
+                    <span>Active: {dynamicTelemetry.activeCount}</span>
                     <span>T95: {dynamicTelemetry.t95Tick ?? '--'}</span>
                     <span>{dynamicTelemetry.totalTickMs.toFixed(2)}ms</span>
                   </div>
@@ -556,7 +605,7 @@ export const App: React.FC = () => {
                   showFlowVectors={showFlowVectors}
                   selectedCell={selectedCell}
                   onCellInteract={handleCellInteract}
-                  ariaLabel="BASICs 4-Stage Dynamic simulation canvas"
+                  ariaLabel="BASICs Dynamic simulation canvas"
                 />
               </div>
             </div>
@@ -571,7 +620,9 @@ export const App: React.FC = () => {
                 onClick={() => setBrushTool('hazard')}
               >
                 {activeScenario.hazardMode === 'flood' ? <DropletIcon /> : <FlameIcon />}
-                <span>Inject {activeScenario.hazardMode === 'flood' ? 'Flood' : 'Fire'} (h=1)</span>
+                <span>
+                  Inject {activeScenario.hazardMode === 'flood' ? 'Flood (1.0 m)' : 'Fire (1.0)'}
+                </span>
               </button>
 
               <button

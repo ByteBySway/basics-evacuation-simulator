@@ -6,19 +6,22 @@ import {
   GridState,
   RoutingMode,
   SimulationParams,
-  SQRT2,
 } from './types.ts';
 import { SeededRNG } from './prng.ts';
-import { isEvacuationSink } from '../scenarios/schema.ts';
-
-const DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
-const STEP_DIST = [SQRT2, 1, SQRT2, 1, 1, SQRT2, 1, SQRT2] as const;
+import {
+  NEIGHBORS,
+  NEIGHBOR_DIST,
+  NEIGHBOR_DX,
+  NEIGHBOR_DY,
+  isCellTraversable,
+  isDiagonalBlockedForAgent,
+  isEvacuationSink,
+} from './geometry.ts';
 
 /**
- * Recomputes grid.crowdCount and 3x3 local density rho(i,j,t) in agents/m^2.
- * Using physical cellSizeMeters (e.g. 0.5 m -> 0.25 m^2 footprint) allows
- * 3x3 local density up to 4.0 agents/m^2 without single-cell saturation at 1.0.
+ * Recomputes grid.crowdCount and 3x3 fixed-kernel smoothed density rho(i,j,t) in agents/m^2.
+ * Always divides by A = 9 * cellSizeMeters^2 (2.25 m^2 at 0.5 m cells), including patches
+ * adjacent to walls or grid boundaries, matching the published manuscript definition.
  */
 export function updateCrowdDensity(
   grid: GridState,
@@ -73,12 +76,11 @@ export function updateCrowdDensity(
 }
 
 /**
- * Stage 2: Composite Potential Energy Field (MDPI Buildings 12(6):718)
- *
+ * Composite Potential Energy Field (inspired by MDPI Buildings 12(6):718):
  *   Phi(i,j,t) = Phi_exit(i,j,t) + alpha * Phi_hazard(i,j,t) + beta * Phi_crowd(i,j,t)
  *
- * Note: Both Static Baseline and BASICs Dynamic share identical Stage 2 alpha and beta
- * local physics so experimental comparison isolates Stage 3 dynamic routing cleanly.
+ * Both Static Baseline and Dynamic modes share identical alpha and beta local repulsion
+ * so comparisons isolate periodic dynamic routing cleanly.
  */
 export function computeCompositePotential(
   grid: GridState,
@@ -121,9 +123,9 @@ export function computeCompositePotential(
 
       // Include immediate 1-cell hazard buffer so agents avoid brushing lethal edges
       let maxNeighborH = 0;
-      for (let n = 0; n < 8; n++) {
-        const nx = x + DX[n];
-        const ny = y + DY[n];
+      for (let n = 0; n < NEIGHBORS.length; n++) {
+        const nx = x + NEIGHBOR_DX[n];
+        const ny = y + NEIGHBOR_DY[n];
         if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
         const nh = hazard[ny * GRID_WIDTH + nx];
         if (nh > maxNeighborH) maxNeighborH = nh;
@@ -137,10 +139,7 @@ export function computeCompositePotential(
   }
 }
 
-/**
- * Evaluates a single cell's Composite Potential safely on demand (used by unit tests
- * and inspection queries).
- */
+/** Evaluates a single cell's Composite Potential safely on demand. */
 export function evaluateCellPotential(
   phiExit: number,
   phiHazard: number,
@@ -153,11 +152,10 @@ export function evaluateCellPotential(
 }
 
 /**
- * Stage 2: 8-Directional Crowd Mobility Stepper
+ * 8-Directional Crowd Mobility Stepper.
  *
- * Agents evaluate all 8 adjacent walkable Moore directions with sqrt(2) diagonal
- * distance scaling, descending the safest potential gradient without overlapping walls,
- * other agents, or lethal cells.
+ * Agents evaluate all 8 Moore directions using shared NEIGHBORS, isCellTraversable,
+ * and isDiagonalBlockedForAgent (OR rule) with sqrt(2) diagonal step scaling via moveBudget.
  */
 export function stepCrowdAgents(
   grid: GridState,
@@ -205,7 +203,7 @@ export function stepCrowdAgents(
       continue;
     }
 
-    // Check if agent is standing on an open evacuation sink
+    // Agent already standing on an open, non-lethal evacuation sink evacuates immediately
     if (isEvacuationSink(cellType[curIdx]) && exitOpen[curIdx] === 1 && curHazard < hCrit) {
       a.status = 'evacuated';
       a.evacuatedAtTick = tick;
@@ -215,32 +213,27 @@ export function stepCrowdAgents(
       continue;
     }
 
-    // Check if overtaken by lethal hazard
+    // Emergency escape branch when overtaken by lethal hazard (h >= hCrit)
     if (curHazard >= hCrit) {
-      // Try emergency 1-cell escape to any unoccupied safer cell
       let escapeIdx = -1;
       let escapeHazard = curHazard;
       let escapePhi = Infinity;
       let escapeDist = 1;
 
-      for (let n = 0; n < 8; n++) {
-        const dx = DX[n];
-        const dy = DY[n];
+      for (let n = 0; n < NEIGHBORS.length; n++) {
+        const dx = NEIGHBOR_DX[n];
+        const dy = NEIGHBOR_DY[n];
         const nx = a.x + dx;
         const ny = a.y + dy;
-        if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
-        const nIdx = ny * GRID_WIDTH + nx;
-        if (cellType[nIdx] === CellType.WALL) continue;
-        if (dx !== 0 && dy !== 0) {
-          if (
-            cellType[a.y * GRID_WIDTH + nx] === CellType.WALL ||
-            cellType[ny * GRID_WIDTH + a.x] === CellType.WALL
-          ) {
-            continue;
-          }
+        // Enforce bounds, walls, closed doors, closed exits/shelters, and diagonal corners
+        if (!isCellTraversable(cellType, exitOpen, hazard, nx, ny, false, false)) {
+          continue;
         }
-        const canEnter =
-          crowdCount[nIdx] === 0 || (isEvacuationSink(cellType[nIdx]) && exitOpen[nIdx] === 1);
+        if (dx !== 0 && dy !== 0 && isDiagonalBlockedForAgent(cellType, a.x, a.y, nx, ny)) continue;
+
+        const nIdx = ny * GRID_WIDTH + nx;
+        const isOpenSink = isEvacuationSink(cellType[nIdx]) && exitOpen[nIdx] === 1;
+        const canEnter = crowdCount[nIdx] === 0 || isOpenSink;
         if (!canEnter) continue;
 
         const nh = hazard[nIdx];
@@ -249,7 +242,7 @@ export function stepCrowdAgents(
           escapeHazard = nh;
           escapePhi = nPhi;
           escapeIdx = nIdx;
-          escapeDist = STEP_DIST[n];
+          escapeDist = NEIGHBOR_DIST[n];
         }
       }
 
@@ -264,6 +257,7 @@ export function stepCrowdAgents(
         if (isEvacuationSink(cellType[escapeIdx]) && exitOpen[escapeIdx] === 1 && hazard[escapeIdx] < hCrit) {
           a.status = 'evacuated';
           a.evacuatedAtTick = tick;
+          a.congested = false;
           evacuatedThisTick++;
         } else {
           crowdCount[escapeIdx]++;
@@ -273,7 +267,7 @@ export function stepCrowdAgents(
         continue;
       }
 
-      // Completely surrounded by lethal hazard or walls/crowd with no safe escape
+      // Completely surrounded by lethal hazard, closed exits/doors, walls, or crowd
       if (curHazard >= Math.min(0.95, hCrit + 0.12) || tick - a.lastStepTick >= 8) {
         a.status = 'trapped';
         a.congested = true;
@@ -287,7 +281,7 @@ export function stepCrowdAgents(
       continue;
     }
 
-    // Smoke / floodwater slows walking speed linearly down to 30%
+    // Smoke intensity [0,1] or flood depth (m) slows walking speed linearly down to 30%
     const effectiveSpeed = a.speed * Math.max(0.3, 1 - 0.65 * curHazard);
     a.moveBudget += effectiveSpeed;
 
@@ -303,39 +297,15 @@ export function stepCrowdAgents(
     let bestStepDist = 1;
     let blockedBetterNeighbor = false;
 
-    for (let n = 0; n < 8; n++) {
-      const dx = DX[n];
-      const dy = DY[n];
+    for (let n = 0; n < NEIGHBORS.length; n++) {
+      const dx = NEIGHBOR_DX[n];
+      const dy = NEIGHBOR_DY[n];
       const nx = a.x + dx;
       const ny = a.y + dy;
-      if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
+      if (!isCellTraversable(cellType, exitOpen, hazard, nx, ny, false, true, hCrit)) continue;
+      if (dx !== 0 && dy !== 0 && isDiagonalBlockedForAgent(cellType, a.x, a.y, nx, ny)) continue;
 
       const nIdx = ny * GRID_WIDTH + nx;
-      const nType = cellType[nIdx];
-      if (nType === CellType.WALL) continue;
-
-      // Prevent diagonal corner cutting through wall edges
-      if (dx !== 0 && dy !== 0) {
-        if (
-          cellType[a.y * GRID_WIDTH + nx] === CellType.WALL ||
-          cellType[ny * GRID_WIDTH + a.x] === CellType.WALL
-        ) {
-          continue;
-        }
-      }
-
-      const nHazard = hazard[nIdx];
-      if (nHazard >= hCrit) continue;
-
-      const isOpenExit = isEvacuationSink(nType) && exitOpen[nIdx] === 1;
-      if (!isOpenExit && isEvacuationSink(nType) && exitOpen[nIdx] === 0) {
-        // Closed exit cannot be used to evacuate
-        continue;
-      }
-      if (nType === CellType.DOOR && exitOpen[nIdx] === 0) {
-        continue;
-      }
-
       const nPhi = phiField[nIdx];
       if (!Number.isFinite(nPhi)) continue;
 
@@ -352,12 +322,10 @@ export function stepCrowdAgents(
       const backPenalty = nx === a.prevX && ny === a.prevY ? 0.22 : 0;
       const candidateScore = nPhi + jitter + backPenalty;
 
-      // In Static mode, agents can step toward an open exit only if it's actually open;
-      // if static signage leads to a closed exit or blocked choke, they stall there.
       if (candidateScore < bestScore + (Number.isFinite(curPhi) ? 0.01 : 0)) {
         bestScore = candidateScore;
         bestIdx = nIdx;
-        bestStepDist = STEP_DIST[n];
+        bestStepDist = NEIGHBOR_DIST[n];
       }
     }
 
@@ -382,14 +350,11 @@ export function stepCrowdAgents(
       }
     } else {
       a.congested = blockedBetterNeighbor || localDensity[curIdx] >= congestionCutoff;
-      // If completely stuck for a long period in Static mode at a closed exit or dead end,
-      // check if path to any open exit is completely cut off by hazard/closed exits
       if (
         routingMode === 'static' &&
         !Number.isFinite(curPhi) &&
         tick - a.lastStepTick > 25
       ) {
-        // Agent stays congested until rescued or hazard overtakes
         a.congested = true;
       }
       if (a.congested) congestedCount++;

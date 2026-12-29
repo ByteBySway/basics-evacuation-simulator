@@ -1,0 +1,127 @@
+name: Full Clean-Clone Reproduction
+
+on:
+  workflow_dispatch:
+
+jobs:
+  full-reproduction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Snapshot committed baseline datasets
+        run: |
+          mkdir -p /tmp/basics_baseline/app /tmp/basics_baseline/data
+          cp app/benchmark_results.csv /tmp/basics_baseline/app/
+          cp data/ablation_5mode.csv /tmp/basics_baseline/data/
+          cp data/sweep_reroute_k.csv /tmp/basics_baseline/data/
+          cp data/sweep_crowd_N.csv /tmp/basics_baseline/data/
+          cp data/sweep_lambda_mu.csv /tmp/basics_baseline/data/
+          cp data/val_holdout_seeds.csv /tmp/basics_baseline/data/
+          cp data/val_cv_synthetic.csv /tmp/basics_baseline/data/
+          cp data/val_flood_ca_200ticks.csv /tmp/basics_baseline/data/
+
+      - name: Install pinned Node and Python dependencies
+        run: |
+          (cd app && npm ci)
+          python -m pip install --upgrade pip && pip install -r analysis/requirements.txt
+
+      - name: Regenerate reference benchmark (600 runs)
+        working-directory: app
+        run: npm run benchmark
+
+      - name: Regenerate supplementary experiments (3,600 runs)
+        working-directory: app
+        run: npx tsx scripts/run_supplementary_experiments.ts
+
+      - name: Regenerate synthetic CV and Flood CA verification CSVs
+        working-directory: app
+        run: npx tsx scripts/run_synthetic_verification.ts
+
+      - name: Compare deterministic fields against committed CSVs (excluding wall-clock timings)
+        run: |
+          python analysis/compare_reproduction.py \
+            --baseline-dir /tmp/basics_baseline \
+            --repo-root . \
+            --include-simulation \
+            --report-out /tmp/full_reproduction_audit.json
+
+      - name: Restore committed timing-bearing CSVs before manifest check
+        if: always()
+        run: |
+          cp /tmp/basics_baseline/app/benchmark_results.csv app/benchmark_results.csv
+          cp /tmp/basics_baseline/data/*.csv data/
+
+      - name: Validate datasets and execution accounting
+        run: python analysis/validate_datasets.py
+
+      - name: Recompute survival and statistical analysis
+        run: python analysis/survival_analysis.py
+
+      - name: Regenerate Figures 3-6 and verify PNG integrity
+        run: |
+          mkdir -p /tmp/basics_figs_base
+          cp analysis/figures/*.png /tmp/basics_figs_base/
+          python analysis/generate_figures.py
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          sig = b"\x89PNG\r\n\x1a\n"
+          for name in (
+              "fig3_primary_benchmark.png",
+              "fig4_ablation_and_exits.png",
+              "fig5_sensitivity.png",
+              "fig6_scalability.png",
+          ):
+              p = Path("analysis/figures") / name
+              data = p.read_bytes()
+              if not data.startswith(sig) or len(data) < 20_000:
+                  raise AssertionError(f"Regenerated figure {p} is invalid or unexpectedly small ({len(data)} bytes)")
+              shutil.copy2(Path("/tmp/basics_figs_base") / name, p)
+          PY
+
+      - name: Run Python statistical, validator & manifest unit tests
+        run: python -m unittest discover -s analysis -p "test_*.py" -v
+
+      - name: Verify SHA-256 checksum manifest (no regeneration)
+        run: python analysis/verify_checksums.py --verify
+
+      - name: Enrich and print final machine-readable audit report
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+
+          report_path = Path("/tmp/full_reproduction_audit.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          report["dataset_audit"] = json.loads(Path("analysis/dataset_audit.json").read_text(encoding="utf-8"))
+          report["survival_stats_summary"] = {
+              sc: {
+                  "dynamic_rmst95_ticks": rec["dynamic"]["rmst95_ticks"],
+                  "static_rmst95_ticks": rec["static"]["rmst95_ticks"],
+                  "dynamic_km_median_95": rec["dynamic"]["km_median_95"],
+                  "dynamic_safe_mean": rec["dynamic"]["safe_mean"],
+              }
+              for sc, rec in json.loads(Path("analysis/survival_stats.json").read_text(encoding="utf-8"))["table_iv"].items()
+          }
+          report["environment"]["node_version"] = subprocess.check_output(["node", "-v"], text=True).strip()
+          report_path.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+          print(json.dumps(report, indent=2, allow_nan=False))
+          PY
+
+      - name: Upload full reproduction audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-reproduction-audit
+          path: /tmp/full_reproduction_audit.json
+          retention-days: 90

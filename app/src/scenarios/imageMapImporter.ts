@@ -45,8 +45,7 @@ export interface ImageImportResult {
   cvModeUsed?: CvThresholdMode;
 }
 
-const DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
+import { NEIGHBORS, inBounds } from '../engine/geometry.ts';
 
 /**
  * Computes optimal grayscale threshold separating walls from walkable space
@@ -130,10 +129,10 @@ export function auditLayoutReachability(layout: string[]): MapReachabilityAudit 
             members.push(cur);
             const cx = cur % GRID_WIDTH;
             const cy = (cur - cx) / GRID_WIDTH;
-            for (let n = 0; n < 8; n++) {
-              const nx = cx + DX[n];
-              const ny = cy + DY[n];
-              if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
+            for (const { dx, dy } of NEIGHBORS) {
+              const nx = cx + dx;
+              const ny = cy + dy;
+              if (!inBounds(nx, ny)) continue;
               const nIdx = ny * GRID_WIDTH + nx;
               if (isSink(nx, ny) && exitGroupId[nIdx] === -1) {
                 exitGroupId[nIdx] = gid;
@@ -165,12 +164,10 @@ export function auditLayoutReachability(layout: string[]): MapReachabilityAudit 
     const cur = queue[head++];
     const cx = cur % GRID_WIDTH;
     const cy = (cur - cx) / GRID_WIDTH;
-    for (let n = 0; n < 8; n++) {
-      const dx = DX[n];
-      const dy = DY[n];
+    for (const { dx, dy } of NEIGHBORS) {
       const nx = cx + dx;
       const ny = cy + dy;
-      if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
+      if (!inBounds(nx, ny)) continue;
       if (isWall(nx, ny)) continue;
       if (dx !== 0 && dy !== 0 && (isWall(nx, cy) || isWall(cx, ny))) continue;
       const nIdx = ny * GRID_WIDTH + nx;
@@ -202,12 +199,10 @@ export function auditLayoutReachability(layout: string[]): MapReachabilityAudit 
     for (const idx of members) {
       const cx = idx % GRID_WIDTH;
       const cy = (idx - cx) / GRID_WIDTH;
-      for (let n = 0; n < 8; n++) {
-        const dx = DX[n];
-        const dy = DY[n];
+      for (const { dx, dy } of NEIGHBORS) {
         const nx = cx + dx;
         const ny = cy + dy;
-        if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
+        if (!inBounds(nx, ny)) continue;
         if (isWall(nx, ny) || isSink(nx, ny)) continue;
         if (dx !== 0 && dy !== 0 && (isWall(nx, cy) || isWall(cx, ny))) continue;
         adjacentFloors.add(ny * GRID_WIDTH + nx);
@@ -451,8 +446,8 @@ function finalizeBinaryGrid(gridIn: string[][], options: ImageImportOptions): st
         const cur = gridChars[y][x];
         if (cur === 'E' || cur === 'S') continue;
         let wallNeighbors = 0;
-        for (let n = 0; n < 8; n++) {
-          if (gridChars[y + DY[n]][x + DX[n]] === '#') wallNeighbors++;
+        for (const { dx, dy } of NEIGHBORS) {
+          if (gridChars[y + dy][x + dx] === '#') wallNeighbors++;
         }
         if (cur === '#' && wallNeighbors <= 1) {
           cleaned[y][x] = '.';

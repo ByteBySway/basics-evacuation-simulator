@@ -6,55 +6,74 @@ import {
   GridState,
   HazardMode,
   SimulationParams,
-  SQRT2,
 } from './types.ts';
-import { isEvacuationSink } from '../scenarios/schema.ts';
+import {
+  MAX_FIRE_INTENSITY,
+  MAX_FLOOD_DEPTH,
+  NEIGHBORS,
+  NEIGHBOR_DX,
+  NEIGHBOR_DY,
+  NEIGHBOR_INV_DIST,
+  clamp01,
+  clampFloodDepth,
+  inBounds,
+  isDiagonalBlockedForHazard,
+  isEvacuationSink,
+} from './geometry.ts';
 
-// 8 Moore neighbor offsets and Euclidean distances
-const DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
-const DIST = [SQRT2, 1, SQRT2, 1, 1, SQRT2, 1, SQRT2] as const;
-const INV_DIST = [1 / SQRT2, 1, 1 / SQRT2, 1, 1, 1 / SQRT2, 1, 1 / SQRT2] as const;
+export { MAX_FIRE_INTENSITY, MAX_FLOOD_DEPTH, clamp01, clampFloodDepth };
 
-export const MAX_FLOOD_DEPTH = 2.5;
-
-export function clamp01(v: number): number {
-  return v <= 0 ? 0 : v >= 1 ? 1 : v;
-}
-
-export function clampFloodDepth(v: number): number {
-  return v <= 0 ? 0 : v >= MAX_FLOOD_DEPTH ? MAX_FLOOD_DEPTH : v;
-}
-
-function isDiagonalWallBlocked(
-  cellType: Uint8Array,
-  x: number,
-  y: number,
-  nx: number,
-  ny: number
-): boolean {
-  if (nx === x || ny === y) return false;
-  return (
-    cellType[y * GRID_WIDTH + nx] === CellType.WALL &&
-    cellType[ny * GRID_WIDTH + x] === CellType.WALL
-  );
+/**
+ * Explicit water-balance accounting for a single stepFloodCA() call (units: meters summed over grid cells).
+ * Exact mass conservation (massAfter - massBefore == 0) holds ONLY when rainAdded == 0,
+ * inflowAdded == 0, drainRemoved == 0, clippedOverCap == 0, and clampedBelowZero == 0.
+ */
+export interface FloodMassAccounting {
+  massBefore: number;
+  massAfter: number;
+  rainAdded: number;
+  inflowAdded: number;
+  drainRemoved: number;
+  clippedOverCap: number;
+  clampedBelowZero: number;
+  outflowCapped: number;
 }
 
 /**
- * Stage 1: Flood Cellular Automata (Taylor & Francis CA-DERO 2026)
+ * Hazard Update: Flood Cellular Automaton (inspired by CA-DERO surface runoff formulation)
  *
- * Updates water depth h(i,j,t) in meters (up to MAX_FLOOD_DEPTH = 2.5 m) across
- * the 8-neighbor Moore neighborhood N8 using discrete surface-elevation gradient
- * flux (z + h), rainfall/inflow R, and drainage coefficient d(i,j).
+ * Updates water depth h(i,j,t) in meters [0, MAX_FLOOD_DEPTH = 2.5 m] across the
+ * 8-neighbor Moore neighborhood using discrete hydraulic-head gradient flux (z + h),
+ * uniform rainfall R (m/tick), cell inflowSource (m/tick), and drainage d(i,j) (m/tick).
  *
- * Mass-conserving symmetric pairwise exchange ensures water only flows out
- * of wet cells (h > 0) toward lower total hydraulic head (z + h), preserving
- * water mass in deep basins up to 2.5 m while walls remain impermeable.
+ * Diagonal wall rule: uses isDiagonalBlockedForHazard (AND rule), blocking transport
+ * only through a sealed diagonal wall crease so water can wrap around a single pillar corner.
+ *
+ * Conservation scope: Under zero rainfall, zero inflow, zero drainage, and depths
+ * strictly within [0, MAX_FLOOD_DEPTH], symmetric pairwise exchange conserves total
+ * water depth up to floating-point rounding. If depth exceeds MAX_FLOOD_DEPTH (2.5 m),
+ * excess water is clipped and recorded in accounting.clippedOverCap; if drainage exceeds
+ * available depth, the deficit is recorded in accounting.clampedBelowZero.
  */
-export function stepFloodCA(grid: GridState, params: SimulationParams): void {
+export function stepFloodCA(
+  grid: GridState,
+  params: SimulationParams,
+  accounting?: FloodMassAccounting
+): void {
   const { cellType, elevation, drainageOrFuel, hazard, hazardNext, inflowSource } = grid;
   const R = params.rainRate;
   const gamma = params.gamma;
+
+  if (accounting) {
+    accounting.massBefore = 0;
+    accounting.massAfter = 0;
+    accounting.rainAdded = 0;
+    accounting.inflowAdded = 0;
+    accounting.drainRemoved = 0;
+    accounting.clippedOverCap = 0;
+    accounting.clampedBelowZero = 0;
+    accounting.outflowCapped = 0;
+  }
 
   for (let y = 0; y < GRID_HEIGHT; y++) {
     const rowOffset = y * GRID_WIDTH;
@@ -66,38 +85,58 @@ export function stepFloodCA(grid: GridState, params: SimulationParams): void {
       }
 
       const hCur = hazard[idx];
+      if (accounting) accounting.massBefore += hCur;
       const headCur = elevation[idx] + hCur;
       let inflow = 0;
       let outflowDemand = 0;
 
-      for (let n = 0; n < 8; n++) {
-        const nx = x + DX[n];
-        const ny = y + DY[n];
+      for (let n = 0; n < NEIGHBORS.length; n++) {
+        const dx = NEIGHBOR_DX[n];
+        const dy = NEIGHBOR_DY[n];
+        const nx = x + dx;
+        const ny = y + dy;
         if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
         const nIdx = ny * GRID_WIDTH + nx;
         if (cellType[nIdx] === CellType.WALL) continue;
-        if (isDiagonalWallBlocked(cellType, x, y, nx, ny)) continue;
+        if (dx !== 0 && dy !== 0 && isDiagonalBlockedForHazard(cellType, x, y, nx, ny)) continue;
 
+        const invDist = NEIGHBOR_INV_DIST[n];
         const hN = hazard[nIdx];
         const headN = elevation[nIdx] + hN;
         const diff = headN - headCur;
 
         if (diff > 0 && hN > 0) {
-          const transfer = Math.min(hN * 0.125, gamma * diff * INV_DIST[n]);
+          const transfer = Math.min(hN * 0.125, gamma * diff * invDist);
           inflow += transfer;
         } else if (diff < 0 && hCur > 0) {
-          const transferOut = Math.min(hCur * 0.125, gamma * (-diff) * INV_DIST[n]);
+          const transferOut = Math.min(hCur * 0.125, gamma * -diff * invDist);
           outflowDemand += transferOut;
         }
       }
 
-      const actualOutflow = outflowDemand > hCur && outflowDemand > 0 ? hCur : outflowDemand;
+      let actualOutflow = outflowDemand;
+      if (outflowDemand > hCur && outflowDemand > 0) {
+        if (accounting) accounting.outflowCapped += outflowDemand - hCur;
+        actualOutflow = hCur;
+      }
+
       const source = inflowSource[idx];
       const drain = drainageOrFuel[idx];
+      const rawNext = hCur + R + source - drain + inflow - actualOutflow;
+      const clampedNext = clampFloodDepth(rawNext);
+      hazardNext[idx] = clampedNext;
 
-      // Allow internal flood depth up to MAX_FLOOD_DEPTH (2.5 m) so basin water is conserved
-      const nextVal = hCur + R + source - drain + inflow - actualOutflow;
-      hazardNext[idx] = clampFloodDepth(nextVal);
+      if (accounting) {
+        accounting.rainAdded += R;
+        accounting.inflowAdded += source;
+        accounting.drainRemoved += drain;
+        if (rawNext > MAX_FLOOD_DEPTH) {
+          accounting.clippedOverCap += rawNext - MAX_FLOOD_DEPTH;
+        } else if (rawNext < 0) {
+          accounting.clampedBelowZero += -rawNext;
+        }
+        accounting.massAfter += clampedNext;
+      }
     }
   }
 
@@ -105,17 +144,27 @@ export function stepFloodCA(grid: GridState, params: SimulationParams): void {
 }
 
 /**
- * Stage 1: Fire & Smoke Cellular Automata — adapted from Weinhouse & Augustin
+ * Hazard Update: Fire & Smoke Cellular Automaton - adapted from Weinhouse & Augustin
  * (2025, arXiv:2510.09708) for persistent indoor heat/smoke without mid-evacuation burnout.
  *
- * Spreads across Moore N8 weighted by:
- * - local fuel density d(i,j)
- * - directional wind alignment exp(k_w * dot(v_w, u_{n->ij}))
- * - terrain slope factor (fire spreads faster upslope)
+ * Units: dimensionless intensity h(i,j,t) in [0, 1].
+ * Diagonal wall rule: uses isDiagonalBlockedForHazard (AND rule) so smoke/heat can
+ * wrap around a single protruding pillar corner while remaining blocked by sealed creases.
+ * Slope term: (elevCur - elevN) / distance has units of m/cell; coefficient 0.35 has
+ * implied units of cell/m to keep slopeFactor dimensionless.
  */
 export function stepFireCA(grid: GridState, params: SimulationParams): void {
   const { cellType, elevation, drainageOrFuel, hazard, hazardNext, inflowSource } = grid;
   const { windX, windY, fireSpreadRate } = params;
+
+  // Precompute per-direction wind factor once per tick instead of 19,200 Math.exp calls
+  const windFactorTable = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (let n = 0; n < NEIGHBORS.length; n++) {
+    const invDist = NEIGHBOR_INV_DIST[n];
+    const ux = -NEIGHBOR_DX[n] * invDist;
+    const uy = -NEIGHBOR_DY[n] * invDist;
+    windFactorTable[n] = Math.exp(0.85 * (windX * ux + windY * uy));
+  }
 
   for (let y = 0; y < GRID_HEIGHT; y++) {
     const rowOffset = y * GRID_WIDTH;
@@ -131,26 +180,23 @@ export function stepFireCA(grid: GridState, params: SimulationParams): void {
       const elevCur = elevation[idx];
 
       let heatFlux = 0;
-      for (let n = 0; n < 8; n++) {
-        const nx = x + DX[n];
-        const ny = y + DY[n];
+      for (let n = 0; n < NEIGHBORS.length; n++) {
+        const dx = NEIGHBOR_DX[n];
+        const dy = NEIGHBOR_DY[n];
+        const nx = x + dx;
+        const ny = y + dy;
         if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
         const nIdx = ny * GRID_WIDTH + nx;
-        if (cellType[nIdx] === CellType.WALL) continue;
-        if (isDiagonalWallBlocked(cellType, x, y, nx, ny)) continue;
-
         const hN = hazard[nIdx];
         if (hN <= 0.12) continue;
+        if (cellType[nIdx] === CellType.WALL) continue;
+        if (dx !== 0 && dy !== 0 && isDiagonalBlockedForHazard(cellType, x, y, nx, ny)) continue;
 
-        const ux = -DX[n] * INV_DIST[n];
-        const uy = -DY[n] * INV_DIST[n];
-        const windDot = windX * ux + windY * uy;
-        const windFactor = Math.exp(0.85 * windDot);
-
-        const slope = (elevCur - elevation[nIdx]) * INV_DIST[n];
+        const invDist = NEIGHBOR_INV_DIST[n];
+        const slope = (elevCur - elevation[nIdx]) * invDist;
         const slopeFactor = Math.max(0.55, Math.min(1.85, 1 + 0.35 * slope));
 
-        heatFlux += hN * windFactor * slopeFactor * INV_DIST[n];
+        heatFlux += hN * windFactorTable[n] * slopeFactor * invDist;
       }
 
       const effectiveFuel = Math.max(0.05, fuel);
@@ -165,22 +211,24 @@ export function stepFireCA(grid: GridState, params: SimulationParams): void {
   hazard.set(hazardNext);
 }
 
-/** Runs Stage 1 Cellular Automata for the active hazard mode. */
+/** Runs the active hazard cellular automaton for one tick. */
 export function stepHazardCA(
   grid: GridState,
   mode: HazardMode,
-  params: SimulationParams
+  params: SimulationParams,
+  floodAccounting?: FloodMassAccounting
 ): void {
   if (mode === 'flood') {
-    stepFloodCA(grid, params);
+    stepFloodCA(grid, params, floodAccounting);
   } else {
     stepFireCA(grid, params);
   }
 }
 
 /**
- * Judge Override: Tapping/dragging canvas immediately injects h = 1.0 in a localized
- * brush radius and plants a persistent source so the tapped barrier stays active.
+ * Interactive override: Tapping/dragging injects h = 1.0 (1.0 m in flood mode,
+ * 1.0 dimensionless intensity in fire mode) without lowering cells already > 1.0 m,
+ * and plants a persistent source at the brush center.
  */
 export function injectHazardAt(
   grid: GridState,
@@ -195,7 +243,7 @@ export function injectHazardAt(
       if (dx * dx + dy * dy > radius * radius + 0.5) continue;
       const x = cx + dx;
       const y = cy + dy;
-      if (x < 0 || x >= GRID_WIDTH || y < 0 || y >= GRID_HEIGHT) continue;
+      if (!inBounds(x, y)) continue;
       const idx = y * GRID_WIDTH + x;
       if (grid.cellType[idx] === CellType.WALL) continue;
 
@@ -219,21 +267,21 @@ export function injectHazardAt(
 }
 
 /**
- * Judge Override: Tapping any EXIT or SHELTER cell closes or reopens the entire
- * contiguous exit/shelter cluster immediately. Returns new open state or null if not an exit.
+ * Interactive override: Tapping any EXIT or SHELTER cell closes or reopens the entire
+ * contiguous exit/shelter cluster immediately. Returns new open state or null if not an exit/door.
  */
 export function toggleExitAt(grid: GridState, cx: number, cy: number): boolean | null {
-  if (cx < 0 || cx >= GRID_WIDTH || cy < 0 || cy >= GRID_HEIGHT) return null;
+  if (!inBounds(cx, cy)) return null;
   const idx = cy * GRID_WIDTH + cx;
 
   let targetIdx = -1;
   if (isEvacuationSink(grid.cellType[idx]) || grid.cellType[idx] === CellType.DOOR) {
     targetIdx = idx;
   } else {
-    for (let n = 0; n < 8; n++) {
-      const nx = cx + DX[n];
-      const ny = cy + DY[n];
-      if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
+    for (const { dx, dy } of NEIGHBORS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (!inBounds(nx, ny)) continue;
       const nIdx = ny * GRID_WIDTH + nx;
       if (isEvacuationSink(grid.cellType[nIdx])) {
         targetIdx = nIdx;
@@ -266,5 +314,3 @@ export function countOpenExitCells(grid: GridState): number {
   }
   return count;
 }
-
-export { DX, DY, DIST };

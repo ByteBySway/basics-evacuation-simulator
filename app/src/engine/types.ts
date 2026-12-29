@@ -22,6 +22,8 @@ export type AblationModeKey = 'static' | 'hazard_only' | 'crowd_only' | 'dynamic
 
 export type AgentStatus = 'active' | 'evacuated' | 'trapped';
 
+export type SimulationCompletionStatus = 'active' | 'evacuated' | 'trapped' | 'time_limit';
+
 export interface HazardPoint {
   x: number;
   y: number;
@@ -30,17 +32,17 @@ export interface HazardPoint {
 
 export interface SimulationParams {
   agentCount: number;       // N in [50, 400], default 200
-  alpha: number;            // Stage 2 PEF hazard repulsion weight
-  beta: number;             // Stage 2 PEF crowd density repulsion weight
-  lambda: number;           // Stage 3 Dynamic Dijkstra hazard weight
-  mu: number;               // Stage 3 Dynamic Dijkstra crowd density weight
-  hCrit: number;            // Critical hazard threshold >= impassable (default 0.72 / 0.65)
-  rerouteInterval: number;  // k ticks between Dijkstra sweeps (default 5)
-  rainRate: number;         // Stage 1 Flood rainfall / inflow R
-  gamma: number;            // Stage 1 Flood elevation-gradient transfer coefficient
-  windX: number;            // Stage 1 Fire wind vector x component [-1, 1]
-  windY: number;            // Stage 1 Fire wind vector y component [-1, 1]
-  fireSpreadRate: number;   // Stage 1 Fire spread base coefficient
+  alpha: number;            // PEF hazard repulsion weight
+  beta: number;             // PEF crowd density repulsion weight
+  lambda: number;           // Dynamic Dijkstra hazard weight (>= 0)
+  mu: number;               // Dynamic Dijkstra crowd density weight (>= 0)
+  hCrit: number;            // Critical hazard threshold >= impassable (m in flood, [0,1] in fire)
+  rerouteInterval: number;  // k ticks between Dijkstra sweeps (positive integer)
+  rainRate: number;         // Flood uniform rainfall R (m/tick)
+  gamma: number;            // Flood hydraulic-head gradient transfer coefficient
+  windX: number;            // Fire wind vector x component [-1, 1]
+  windY: number;            // Fire wind vector y component [-1, 1]
+  fireSpreadRate: number;   // Fire spread base coefficient
 }
 
 export interface ScenarioDefinition {
@@ -56,9 +58,9 @@ export interface ScenarioDefinition {
   defaultParams: SimulationParams;
   layout: string[];            // 40 rows of 60 chars: #, ., E, D, R, S
   elevation: number[][];       // 40x60 elevation z (meters)
-  drainageOrFuel: number[][];  // 40x60 drainage (flood) or fuel density (fire)
-  initialHazards: HazardPoint[];
-  inflowEdges?: HazardPoint[]; // Persistent inflow boundary cells for flood mode
+  drainageOrFuel: number[][];  // 40x60 drainage (m/tick, flood) or fuel density ([0,1], fire)
+  initialHazards: HazardPoint[]; // intensity: [0,1] for fire, depth in meters [0,2.5] for flood
+  inflowEdges?: HazardPoint[]; // Persistent inflow boundary cells (rate in m/tick for flood)
   ignitionZones?: { x: number; y: number }[]; // Valid Monte Carlo ignition candidates
   maxTicks?: number;
 }
@@ -72,10 +74,10 @@ export interface GridState {
   hazard: Float32Array;
   hazardNext: Float32Array;
   inflowSource: Float32Array;
-  exitOpen: Uint8Array;         // 1 if open EXIT/SHELTER/DOOR, 0 if judge-closed
+  exitOpen: Uint8Array;         // 1 if open EXIT/SHELTER/DOOR, 0 if closed
   exitGroupId: Int16Array;      // Contiguous exit/shelter group ID (-1 if not exit/shelter)
   crowdCount: Uint8Array;       // Number of active agents currently on cell
-  localDensity: Float32Array;   // 3x3 local crowd density rho(i,j,t) in agents/m^2
+  localDensity: Float32Array;   // 3x3 fixed-kernel crowd density rho(i,j,t) in agents/m^2
   congestionHeat: Float32Array; // Cumulative occupancy heat for visualization
 }
 
@@ -103,6 +105,8 @@ export interface EvacuationSample {
 
 export interface StageTelemetry {
   tick: number;
+  maxTicks: number;
+  completionStatus: SimulationCompletionStatus;
   stage1Ms: number;
   stage2Ms: number;
   stage3Ms: number;
@@ -148,15 +152,26 @@ export interface ModeSummaryStats {
   mode: RoutingMode;
   ablationMode?: AblationModeKey;
   trials: number;
+  maxTicks: number;
+  completed95Count: number;
+  incomplete95Count: number;
+  completed100Count: number;
+  incomplete100Count: number;
   reached95Pct: number;
   reached100Pct: number;
+  /** Restricted/capped mean T95 (incomplete trials capped at maxTicks). */
   meanT95: number;
   sdT95: number;
+  /** Uncensored mean T95 across completed trials only, or null if none completed. */
+  meanT95CompletedOnly: number | null;
   medianT95: number;
   medianT95Label: string;
   p95T95: number;
+  /** Restricted/capped mean T100 (incomplete trials capped at maxTicks). */
   meanT100: number;
   sdT100: number;
+  /** Uncensored mean T100 across completed trials only, or null if none completed. */
+  meanT100CompletedOnly: number | null;
   medianT100Label: string;
   meanSafeEvacRatePct: number;
   sdSafeEvacRatePct: number;

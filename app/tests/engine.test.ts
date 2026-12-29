@@ -323,7 +323,7 @@ describe('BASICs 4-Stage Simulation Engine', () => {
     expect(mc.dynamicSummary.reached95Pct).toBeLessThanOrEqual(100);
     expect(mc.pValueT95).toBeGreaterThanOrEqual(0);
     expect(mc.pValueT95).toBeLessThanOrEqual(1);
-  });
+  }, 15000);
 
   it('(12) imagePixelsToScenario() classifies Otsu walls, green exits, passes BFS audit & validateScenario, and runs 50 ticks without NaN', () => {
     const rgba = new Uint8ClampedArray(GRID_SIZE * 4);

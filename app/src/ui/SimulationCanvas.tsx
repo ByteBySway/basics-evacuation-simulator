@@ -48,8 +48,7 @@ const FIRE_RAMP: string[] = Array.from({ length: 33 }, (_, i) =>
   lerpHexColor(245, 158, 11, 185, 28, 28, i / 32)
 );
 
-const DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
+import { MAX_FLOOD_DEPTH, NEIGHBORS, inBounds } from '../engine/geometry.ts';
 
 export const SimulationCanvas = forwardRef<SimulationCanvasHandle, SimulationCanvasProps>(
   (
@@ -148,10 +147,11 @@ export const SimulationCanvas = forwardRef<SimulationCanvasHandle, SimulationCan
 
             const h = hazard[idx];
             if (h > 0.03) {
-              const visualH = hazardMode === 'flood' ? Math.min(1, h / 1.4) : h;
+              // Scale flood depth across supported [0, 2.5 m] range; fire across [0, 1]
+              const visualH = hazardMode === 'flood' ? Math.min(1, h / MAX_FLOOD_DEPTH) : Math.min(1, h);
               const rampIdx = Math.min(32, Math.max(0, Math.round(visualH * 32)));
               ctx.fillStyle = hazardMode === 'flood' ? FLOOD_RAMP[rampIdx] : FIRE_RAMP[rampIdx];
-              ctx.globalAlpha = 0.25 + 0.65 * Math.min(1, visualH);
+              ctx.globalAlpha = 0.25 + 0.65 * visualH;
               ctx.fillRect(px, py, cellPx, cellPx);
               ctx.globalAlpha = 1.0;
 
@@ -192,7 +192,7 @@ export const SimulationCanvas = forwardRef<SimulationCanvasHandle, SimulationCan
         }
         ctx.stroke();
 
-        // 4. Optional Stage 2/3 Potential Flow Vectors
+        // 4. Optional Potential Flow Vectors
         if (showFlowVectors) {
           ctx.strokeStyle = '#152849';
           ctx.lineWidth = 1.25;
@@ -208,14 +208,15 @@ export const SimulationCanvas = forwardRef<SimulationCanvasHandle, SimulationCan
               let bestDx = 0;
               let bestDy = 0;
               let bestPhi = curPhi;
-              for (let n = 0; n < 8; n++) {
-                const nx = x + DX[n];
-                const ny = y + DY[n];
+              for (const { dx, dy } of NEIGHBORS) {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (!inBounds(nx, ny)) continue;
                 const nIdx = ny * GRID_WIDTH + nx;
                 if (phiField[nIdx] < bestPhi) {
                   bestPhi = phiField[nIdx];
-                  bestDx = DX[n];
-                  bestDy = DY[n];
+                  bestDx = dx;
+                  bestDy = dy;
                 }
               }
               if (bestDx !== 0 || bestDy !== 0) {

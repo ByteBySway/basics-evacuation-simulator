@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """
-BASICs Reproducibility Suite — Statistical & Survival Analysis
-Reproduces RMST95, RMST100, Kaplan-Meier medians with Greenwood 95% CIs,
-paired-seed bootstrap 95% CIs, exact McNemar tests, exact sign tests,
-Wilcoxon signed-rank tests, seed-stratified Mantel-Haenszel tests,
-Shapiro-Wilk checks, TOST equivalence, Holm-Bonferroni corrections,
-and Tables IV & V from the manuscript.
+BASICs Reproducibility Suite - Statistical & Survival Analysis
+Reproduces RMST95, RMST100, Kaplan-Meier medians with complementary log-log
+(cloglog) Greenwood 95% CIs, paired-seed bootstrap 95% CIs, exact McNemar
+tests, exact sign tests, Wilcoxon signed-rank tests, continuity-corrected
+paired event-order chi-square tests (1 df), Shapiro-Wilk checks, TOST
+equivalence, Holm-Bonferroni corrections, and Tables IV & V.
+
+Important censoring note:
+  T95 values are administratively right-censored at tau = 280 ticks (140.0 s).
+  Exact sign tests, Wilcoxon signed-rank tests, and paired event-order chi2
+  applied to capped T95 evaluate the paired restricted/capped endpoint, NOT an
+  independent censoring-aware survival test. A capped value of 280 is a
+  censoring cap, not an observed evacuation completion time.
 """
 
 from __future__ import annotations
@@ -24,6 +31,7 @@ TAU_SECONDS = 140.0
 BOOTSTRAP_B = 5000
 BOOTSTRAP_SEED = 42
 TOST_MARGIN_PP = 0.5
+Z_95 = float(stats.norm.ppf(0.975))
 
 SCENARIO_ORDER = ["kv_school_campus", "odisha_flood_ward", "crowd_hall"]
 SCENARIO_LABELS = {
@@ -40,23 +48,50 @@ def rmst(times: np.ndarray, tau: float = TAU_TICKS) -> tuple[float, float]:
 
 
 def kaplan_meier_median_greenwood(
-    times: np.ndarray, events: np.ndarray
+    times: np.ndarray, events: np.ndarray, alpha: float = 0.05
 ) -> dict[str, Any]:
     """
-    Compute Kaplan-Meier survival curve and median time with Greenwood 95% CI.
-    Returns dict with median (float | None), ci_low, ci_high, and reached_pct.
+    Compute Kaplan-Meier survival curve and median time with a 100*(1-alpha)%
+    confidence interval formed by inverting the pointwise complementary log-log
+    (cloglog) transformed Greenwood band (matching R survival::survfit with
+    conf.type='log-log'):
+        cll(t) = log(-log(S(t)))
+        se_cll(t) = sqrt(sum_{t_j <= t} d_j / (n_j * (n_j - d_j))) / |log(S(t))|
+        [L(t), U(t)] = [exp(-exp(cll(t) + z * se_cll(t))),
+                        exp(-exp(cll(t) - z * se_cll(t)))]
+    Inversion follows the right-continuous step-function convention:
+        median  = min{t : S(t) <= 0.5}
+        ci_low  = min{t : L(t) <= 0.5}
+        ci_high = min{t : U(t) <= 0.5}  (None if U(t) never reaches 0.5)
+    Returns dict with median, ci_low, ci_high, reached_pct, and ci_method.
     """
     t = np.asarray(times, dtype=float)
     e = np.asarray(events, dtype=bool)
     n = len(t)
-    reached_pct = float(np.mean(e) * 100.0)
-    if n == 0 or reached_pct < 50.0:
-        return {"median": None, "ci_low": None, "ci_high": None, "reached_pct": reached_pct}
+    if n == 0:
+        return {
+            "median": None,
+            "ci_low": None,
+            "ci_high": None,
+            "reached_pct": 0.0,
+            "ci_method": "cloglog-greenwood",
+        }
 
+    reached_pct = float(np.mean(e) * 100.0)
     unique_event_times = np.sort(np.unique(t[e]))
+    if len(unique_event_times) == 0:
+        return {
+            "median": None,
+            "ci_low": None,
+            "ci_high": None,
+            "reached_pct": reached_pct,
+            "ci_method": "cloglog-greenwood",
+        }
+
+    z = float(stats.norm.ppf(1.0 - alpha / 2.0))
     surv = 1.0
     greenwood_sum = 0.0
-    curve: list[tuple[float, float, float]] = []
+    curve: list[tuple[float, float, float, float]] = []
 
     for tj in unique_event_times:
         at_risk = int(np.sum(t >= tj))
@@ -66,22 +101,37 @@ def kaplan_meier_median_greenwood(
         surv *= 1.0 - d_j / at_risk
         if at_risk > d_j:
             greenwood_sum += d_j / (at_risk * (at_risk - d_j))
-        se = surv * math.sqrt(max(0.0, greenwood_sum))
-        curve.append((float(tj), float(surv), float(se)))
+
+        if surv >= 1.0 - 1e-15:
+            lo, hi = 1.0, 1.0
+        elif surv <= 1e-15:
+            lo, hi = 0.0, 0.0
+        else:
+            log_s = math.log(surv)
+            se_cll = math.sqrt(max(0.0, greenwood_sum)) / abs(log_s)
+            cll = math.log(-log_s)
+            lo = math.exp(-math.exp(cll + z * se_cll))
+            hi = math.exp(-math.exp(cll - z * se_cll))
+        curve.append((float(tj), float(surv), float(lo), float(hi)))
 
     med = next((pt[0] for pt in curve if pt[1] <= 0.5 + 1e-12), None)
     if med is None:
-        return {"median": None, "ci_low": None, "ci_high": None, "reached_pct": reached_pct}
+        return {
+            "median": None,
+            "ci_low": None,
+            "ci_high": None,
+            "reached_pct": reached_pct,
+            "ci_method": "cloglog-greenwood",
+        }
 
-    # Greenwood 95% confidence interval for the median (Brookmeyer-Crowley style)
-    ci_low = next((pt[0] for pt in curve if pt[1] - 1.96 * pt[2] <= 0.5 + 1e-12), curve[0][0])
-    above_candidates = [pt[0] for pt in curve if pt[1] + 1.96 * pt[2] >= 0.5 - 1e-12]
-    ci_high = above_candidates[-1] if above_candidates else curve[-1][0]
+    ci_low = next((pt[0] for pt in curve if pt[2] <= 0.5 + 1e-12), None)
+    ci_high = next((pt[0] for pt in curve if pt[3] <= 0.5 + 1e-12), None)
     return {
         "median": float(med),
-        "ci_low": float(ci_low),
-        "ci_high": float(ci_high),
+        "ci_low": float(ci_low) if ci_low is not None else None,
+        "ci_high": float(ci_high) if ci_high is not None else None,
         "reached_pct": reached_pct,
+        "ci_method": "cloglog-greenwood",
     }
 
 
@@ -110,7 +160,11 @@ def exact_mcnemar(stat_reached: np.ndarray, dyn_reached: np.ndarray) -> dict[str
 
 
 def exact_sign_test(stat_t: np.ndarray, dyn_t: np.ndarray) -> dict[str, Any]:
-    """Exact two-sided sign test on paired times (wins = dyn < stat)."""
+    """
+    Exact two-sided sign test on paired restricted/capped times (wins = dyn < stat).
+    Applied to capped T95 (tau = 280 ticks), this tests the paired restricted endpoint
+    rather than an independent censoring-aware survival distribution.
+    """
     s = np.asarray(stat_t, dtype=float)
     d = np.asarray(dyn_t, dtype=float)
     wins = int(np.sum(d < s))
@@ -125,11 +179,16 @@ def exact_sign_test(stat_t: np.ndarray, dyn_t: np.ndarray) -> dict[str, Any]:
         "losses": losses,
         "double_censored_ties": double_censored_ties,
         "p": p,
+        "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)",
     }
 
 
 def wilcoxon_paired(xs: np.ndarray, ys: np.ndarray) -> tuple[float, float]:
-    """Two-sided Wilcoxon signed-rank test returning (statistic, p_value)."""
+    """
+    Two-sided Wilcoxon signed-rank test returning (statistic, p_value).
+    Drops exact zero differences (abs(diff) <= 1e-12). When applied to capped
+    T95, it tests the paired restricted/capped endpoint.
+    """
     diffs = np.asarray(xs, dtype=float) - np.asarray(ys, dtype=float)
     nz = diffs[np.abs(diffs) > 1e-12]
     if len(nz) == 0:
@@ -144,19 +203,26 @@ def paired_event_order_chi2(stat_t: np.ndarray, dyn_t: np.ndarray) -> dict[str, 
     Compares discordant pairs where dynamic finishes strictly before static (W)
     versus static strictly before dynamic (L):
         chi2 = (max(0, |W - L| - 1)^2) / (W + L)
-    This is the asymptotic chi-square counterpart to the exact paired sign test.
+    This is the asymptotic chi-square counterpart to the exact paired sign test
+    on the paired restricted/capped endpoint (tau = 280 ticks).
     """
     s = np.asarray(stat_t, dtype=float)
     d = np.asarray(dyn_t, dtype=float)
     dyn_first = int(np.sum(d < s))
     stat_first = int(np.sum(s < d))
+    ties = int(np.sum(d == s))
     n_disc = dyn_first + stat_first
     if n_disc == 0:
         return {
             "chi2": None,
             "p": None,
+            "df": 1,
             "dyn_first": 0,
             "stat_first": 0,
+            "ties": ties,
+            "continuity_corrected": True,
+            "formula": "(max(0, |W - L| - 1)^2) / (W + L)",
+            "assumptions": "Discordant paired comparisons under H0: P(W) = P(L) = 0.5; asymptotic chi2(df=1) approximation.",
             "note": "Undefined: zero discordant pairs (all pairs tied).",
         }
     obs = float(dyn_first)
@@ -167,9 +233,15 @@ def paired_event_order_chi2(stat_t: np.ndarray, dyn_t: np.ndarray) -> dict[str, 
     return {
         "chi2": float(chi2),
         "p": p,
+        "df": 1,
         "dyn_first": dyn_first,
         "stat_first": stat_first,
+        "ties": ties,
+        "continuity_corrected": True,
+        "formula": "(max(0, |W - L| - 1)^2) / (W + L)",
         "method": "continuity-corrected paired event-order chi2 (1 df)",
+        "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)",
+        "assumptions": "Independent seed pairs; H0: P(dyn < stat) = P(stat < dyn); ties excluded from denominator.",
     }
 
 
@@ -329,6 +401,7 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                 "delta_rmst95_ci95": [ci_lo, ci_hi],
                 "sign_test_t95": sign95,
                 "wilcoxon_p_t95": pw_t95,
+                "wilcoxon_p_t95_scope": "paired restricted/capped endpoint (tau=280 ticks)",
                 "paired_event_order_chi2": eo_chi2,
                 "shapiro_w": float(sw_w),
                 "shapiro_p": float(sw_p),
@@ -346,6 +419,12 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
         for mode_key in ("static", "dynamic"):
             m = out[sc][mode_key]
             km = m["km_median_95"]
+            if km["median"] is None:
+                km_label = "NR"
+            else:
+                lo_s = "NA" if km["ci_low"] is None else f"{km['ci_low']:.0f}"
+                hi_s = "NR" if km["ci_high"] is None else f"{km['ci_high']:.0f}"
+                km_label = f"{km['median']:.1f} [{lo_s},{hi_s}]"
             rows_for_csv.append(
                 {
                     "scenario_id": sc,
@@ -356,7 +435,7 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                     "rmst95_ticks": round(m["rmst95_ticks"], 1),
                     "rmst95_sec": round(m["rmst95_sec"], 1),
                     "rmst100_ticks": round(m["rmst100_ticks"], 1),
-                    "km_median_95": "NR" if km["median"] is None else f"{km['median']:.1f} [{km['ci_low']:.0f},{km['ci_high']:.0f}]",
+                    "km_median_95": km_label,
                     "safe_evac_pct": f"{m['safe_mean']:.2f} +/- {m['safe_sd']:.2f}",
                     "trapped": f"{m['trap_mean']:.2f} +/- {m['trap_sd']:.2f}",
                     "cong_per_ag": round(m["cong_mean"], 2),

@@ -17,14 +17,41 @@ An offline-first, zero-backend evacuation simulation engine, companion interacti
 
 BASICs investigates whether coupling lightweight cellular automata (CA) hazard physics with periodically recomputed dynamic-weight reverse multi-source Dijkstra routing and an isotropic potential energy field (PEF) crowd CA improves comparative evacuation outcomes over static shortest-path wayfinding inside a single-file offline browser bundle.
 
-## Four-Stage Architecture & Methodology
+## Architecture & Methodology
 
-The simulation core (`app/src/engine/`) runs deterministically on a `60x40` lattice (`Delta x = 0.5 m`, `Delta t = 0.5 s/tick`, `maxTicks = 280` = `140 s`) using contiguous typed arrays (`Uint8Array`, `Int16Array`, `Int32Array`, `Float32Array`) and a 32-bit `Mulberry32` PRNG (`prng.ts`):
+The simulation core (`app/src/engine/`) runs deterministically on a `60x40` lattice (`Delta x = 0.5 m`, `Delta t = 0.5 s/tick`, `maxTicks = 280` = `140 s`) using contiguous typed arrays (`Uint8Array`, `Int16Array`, `Int32Array`, `Float32Array`) and a 32-bit `Mulberry32` PRNG (`prng.ts`).
 
-1. **Stage 1 - Hazard Cellular Automaton (`hazardCA.ts`)** - supports persistent directional indoor fire/smoke spread (wind + slope + fuel) and pairwise mass-conserving elevation-driven flood runoff (capped at `2.5 m`).
-2. **Stage 3 - Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra (`dynamicRouter.ts`)** - snapshot-based routing recomputed every `k` ticks (default `k = 4` or `5`) or immediately on live hazard/exit edits, using a preallocated typed-array binary min-heap (`w(v->u, t) = delta_vu + lambda * h_u(t) + mu * rho_u(t)`). Routes are recomputed from current snapshot states rather than predicting future hazard trajectories.
-3. **Stage 2 - Composite PEF & Isotropic Mobility (`pefCrowd.ts`)** - combines exit potential with local hazard/crowd repulsion (`alpha`, `beta`), 3x3 fixed-kernel density smoothing (`A = 2.25 m^2`), and continuous `moveBudget` tracking for `sqrt(2)` diagonal-step isotropy.
-4. **Stage 4 - Paired Monte Carlo & Offline CV Importer (`monteCarlo.ts`, `imageMapImporter.ts`)** - executes paired-seed trials in Web Workers and provides a `360x240 -> 60x40` Bradley-Roth integral-image + Sobel + HSV + BFS floorplan importer.
+### Per-Tick Simulation Sequence (`simulation.ts`)
+
+Each discrete tick executes three ordered computational steps, sharing one canonical 8-direction `NEIGHBORS` table, bounds checker, traversability function, diagonal corner rules, and exit-group clustering in [`app/src/engine/geometry.ts`](app/src/engine/geometry.ts):
+
+1. **Hazard Cellular-Automata Update (`hazardCA.ts`)** - advances either persistent directional indoor fire/smoke spread (`h in [0, 1]` dimensionless intensity; wind + slope + fuel) or discrete hydraulic-head flood runoff (`h in [0, 2.5 m]` depth; uniform rain + cell inflow - drainage).
+   - **Diagonal wall rule for hazards (`AND`):** `isDiagonalBlockedForHazard` blocks diagonal flood/fire transfer only when *both* orthogonal corners are walls (sealed crease), allowing fluid/smoke to wrap around a single protruding pillar corner.
+   - **Flood water accounting:** Under `rainRate = 0`, `inflowSource = 0`, `drainage = 0`, and depths strictly within `[0, 2.5 m]`, symmetric pairwise exchange conserves total depth up to floating-point rounding. Depths exceeding `MAX_FLOOD_DEPTH = 2.5 m` or dropping below `0` are clamped and tracked via the optional `FloodMassAccounting` record (`clippedOverCap`, `clampedBelowZero`, `rainAdded`, `inflowAdded`, `drainRemoved`).
+2. **Periodically Scheduled Dynamic Routing Recomputation (`dynamicRouter.ts`)** - when `routingMode === 'dynamic'` and either `tick % rerouteInterval === 0` (default `k = 4` or `5`) or a live hazard/exit edit sets `dirtyRoute`, recomputes the exit-distance field using **periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing** on a preallocated typed-array binary min-heap (`w(v->u, t) = delta_vu + lambda * h_u(t) + mu * rho_u(t)`). Closed doors, **closed exits/shelters**, walls, and cells with `h >= hCrit` are excluded via `isCellTraversable`. Routing uses current hazard and crowd-density snapshots and does **not** predict future hazard trajectories.
+   - **Static baseline assumptions:** Computed once at `t = 0` with `ignoreDynamicWeights: true` and `ignoreClosedAndHazard: true` (ignoring `lambda`, `mu`, critical hazard thresholds, closed doors, and closed exits/shelters).
+3. **Composite Potential-Field Calculation & Crowd Movement (`pefCrowd.ts`)** - combines the active exit field with local hazard/crowd repulsion (`alpha`, `beta`), 3x3 fixed-kernel smoothed density (`A = 2.25 m^2`, including near walls and borders), and continuous `moveBudget` tracking for `sqrt(2)` diagonal-step isotropy across all eight Moore directions.
+   - **Diagonal wall rule for agents (`OR`):** `isDiagonalBlockedForAgent` blocks diagonal movement (and dynamic routing) whenever *either* orthogonal corner is a wall, preventing corner clipping.
+   - **Emergency escape restrictions:** When overtaken (`h >= hCrit`), agents still respect walls, closed doors, closed exits/shelters, diagonal corner restrictions, and occupied non-exit cells.
+   - **Termination:** `SimulationInstance` halts cleanly when all agents are resolved (`evacuated` / `trapped`) or when `tick >= maxTicks` (`time_limit`, leaving unresolved agents counted as `active`).
+
+### Separate Research & Utility Modules
+
+Outside the per-tick simulation loop, the repository includes two standalone modules:
+
+- **Monte Carlo Experiment Runner (`app/src/engine/monteCarlo.ts`, `app/scripts/`)** - executes paired-seed trials headlessly or via Web Workers, reporting completed vs. incomplete counts, observation limits (`maxTicks`), capped/restricted means (`RMST`), and completed-only means (`meanT95CompletedOnly`, `meanT100CompletedOnly`).
+- **Offline CV Floorplan Scanner (`app/src/scenarios/imageMapImporter.ts`)** - provides a `360x240 -> 60x40` Bradley-Roth integral-image + Sobel + HSV + BFS floorplan importer for converting raster drawings into simulation layouts.
+- **Scenario Validation (`app/src/scenarios/schema.ts`)** - preserves full flood depths `[0, 2.5 m]` on export/import round-trips and validates integer counts, nonnegative Dijkstra weights, hazard bounds by mode, coordinate bounds, optional `inflowEdges`/`ignitionZones`/`maxTicks`, and layout reachability.
+- **Documentation Asset Audit (`docs-site/ASSETS_INVENTORY.md`)** - records that `docs-site/index.html` references 14 files in `fonts/` and `images/`, while `docs-site/assets/` holds 1,594 unreferenced kit files (32.94 MB) preserved pending owner licensing review.
+
+### Performance-Claim Scope
+
+In the committed reference benchmark (`app/benchmark_results.csv`, 300 dynamic + 300 static runs on the reference laptop):
+
+- **Dynamic mode (`n = 300`):** mean per-tick headless compute (`stage1 + stage2 + stage3`) is **`0.3982 ms/tick`** (median `0.3786`, p95 `0.5375`, max `0.7732`; per-scenario means: KV School `0.4358 ms`, Odisha Ward `0.3430 ms`, Crowd Hall `0.4158 ms`).
+- **Static mode (`n = 300`):** mean per-tick headless compute is **`0.3477 ms/tick`** (median `0.3389`, p95 `0.5023`, max `0.6959`).
+
+These timings are **hardware-dependent headless engine averages** excluding Canvas rendering, Web Worker IPC, and browser frame scheduling. They do not guarantee sub-millisecond end-to-end latency on all devices or CPUs.
 
 ## Repository Structure
 
@@ -32,17 +59,15 @@ The simulation core (`app/src/engine/`) runs deterministically on a `60x40` latt
 | :--- | :--- |
 | `app/` | Vite + React + TypeScript simulation engine, 16-test Vitest suite, benchmark & synthetic verification scripts, and `benchmark_results.csv` (600 runs). |
 | `data/` | Supplementary Monte Carlo CSVs (`ablation_5mode.csv`, `sweep_reroute_k.csv`, `sweep_crowd_N.csv`, `sweep_lambda_mu.csv`, `val_holdout_seeds.csv`), synthetic verification CSVs (`val_flood_ca_200ticks.csv`, `val_cv_synthetic.csv`), and `CHECKSUMS.sha256`. |
-| `analysis/` | Python statistical analysis (`survival_analysis.py`), figure generator (`generate_figures.py`), dataset validator (`validate_datasets.py`), statistical unit tests (`test_statistics.py`), pinned `requirements.txt`, `survival_stats.json`, Tables IV-V CSVs, and Figures 3-6. |
+| `analysis/` | Python statistical analysis (`survival_analysis.py`), figure generator (`generate_figures.py`), dataset validator (`validate_datasets.py`), strict manifest verifier (`verify_checksums.py`), deterministic reproduction comparator (`compare_reproduction.py`), unit/regression tests (`test_statistics.py`), pinned `requirements.txt`, `survival_stats.json`, `dataset_audit.json`, Tables IV-V CSVs, and Figures 3-6. |
 | `supplementary/` | `REPRODUCTION_GUIDE.md`, `DATA_DICTIONARY.md`, `ENVIRONMENT.md`, and `AUDIT_REPORT.md`. |
 | `docs-site/` | Static interactive documentation site deployed at `basics-escape.vercel.app`. |
 | `video/` | HyperFrames 90-second product demo, editable GSAP/HTML scene compositions, narration script, and synchronized `.srt` subtitles. |
-| `.github/` | GitHub Actions CI workflow validating both the TypeScript build/tests and Python reproducibility pipeline. |
+| `.github/workflows/` | Automated CI (`ci.yml`) and manually triggered clean-clone full reproduction (`full-reproduction.yml`). |
 
 ## Experimental Design & Research Data
 
-BASICs provides its simulation engine, experimental datasets, and statistical analysis scripts to support independent verification and reproducibility.
-
-### Experimental datasets
+### Experimental Datasets (4,200 Execution Rows)
 
 - `app/benchmark_results.csv` - 600 reference simulation runs (100 matched seed pairs `S1` x 2 routing modes x 3 synthetic scenarios).
 - `data/ablation_5mode.csv` - 1,500 five-mode component ablation runs (3 scenarios x 100 `S1` seeds x 5 modes).
@@ -50,31 +75,33 @@ BASICs provides its simulation engine, experimental datasets, and statistical an
 - `data/sweep_crowd_N.csv` - 540 occupant scalability runs (`N` in `{50, 100, 150, 200, 300, 400}`, 15 `S1` seeds/scenario x 2 modes).
 - `data/sweep_lambda_mu.csv` - 300 routing parameter sensitivity runs (KV School 5x4 `(lambda, mu)` grid, 15 `S1` seeds/cell).
 - `data/val_holdout_seeds.csv` - 900 held-out random-seed robustness runs (3 scenarios x 100 disjoint `S2` seeds x 3 arms).
-- `data/val_flood_ca_200ticks.csv` & `data/val_cv_synthetic.csv` - synthetic computational verification checks for Flood CA mass conservation and `360x240 -> 60x40` CV thresholding.
+- `data/val_flood_ca_200ticks.csv` (22 rows) & `data/val_cv_synthetic.csv` (8 rows) - **internal synthetic verification** checks for Flood CA hydrostatic mass conservation and `360x240 -> 60x40` CV thresholding (not empirical physical validation).
 
 The reported 4,200 simulation CSV executions comprise **3,425 unique seed-parameter configurations** and **775 repeated cross-table executions** (600 shared between `benchmark_results.csv` and `ablation_5mode.csv`, 40 default `k=5` runs, 90 default-`N` runs, and 45 `(lambda, mu)` overlaps at `(22, 1.5)`, `(0, 1.5)`, and `(22, 0)`). These are execution records, not 4,200 independent observations.
 
-### Statistical analysis
+### Statistical Analysis
 
-The `analysis/` directory contains the scripts used to validate datasets and reproduce survival analysis, paired statistical comparisons, tables, and figures:
+- `analysis/validate_datasets.py` - validates schemas, dataset-specific parameters, physical conservation (`0 <= E + T <= N`), tick-second consistency, completion flags vs. `tau = 280`, JSON `exit_group_counts`, seed-set disjointness (`S1` vs `S2`), cross-dataset consistency, effective configuration accounting, and synthetic CV/Flood verification datasets (`analysis/dataset_audit.json`).
+- `analysis/survival_analysis.py` - computes RMST95, RMST100, Kaplan-Meier medians with complementary log-log (cloglog) Greenwood 95% CIs (right-continuous inversion), paired bootstrap 95% CIs, exact McNemar tests, exact sign tests and Wilcoxon signed-rank tests on the **paired restricted/capped endpoint**, continuity-corrected paired event-order chi-square tests (`paired_event_order_chi2()`, 1 df), TOST equivalence, Holm-Bonferroni corrections, and Tables IV & V (`analysis/table_iv.csv`, `analysis/table_v.csv`, strict JSON `analysis/survival_stats.json`).
+- `analysis/generate_figures.py` - reproduces Figures 3-6 in `analysis/figures/` purely from source CSVs.
+- `analysis/verify_checksums.py` - enforces strict SHA-256 manifest verification (complete coverage, no duplicates, no unexpected paths, LF-normalized text hashing; never auto-regenerates in CI).
+- `analysis/compare_reproduction.py` - compares regenerated CSVs against committed baselines while separating deterministic simulation columns from host-dependent `mean_stage*_ms` timings.
+- `analysis/test_statistics.py` - statistical, validator, synthetic-check, manifest-integrity, and table-to-JSON consistency unit tests (`18` tests).
 
-- `analysis/validate_datasets.py` - validates schemas, row counts, seed-set disjointness (`S1` vs `S2`), cross-dataset consistency, and effective configuration accounting (`analysis/dataset_audit.json`).
-- `analysis/survival_analysis.py` - computes RMST95, RMST100, Kaplan-Meier medians with Greenwood 95% CIs, paired bootstrap 95% CIs, exact McNemar tests, exact sign tests, Wilcoxon signed-rank tests, continuity-corrected paired event-order chi-square tests, TOST equivalence, Holm-Bonferroni corrections, and Tables IV & V (`analysis/table_iv.csv`, `analysis/table_v.csv`, strict JSON `analysis/survival_stats.json`).
-- `analysis/generate_figures.py` - reproduces Figures 3-6 in `analysis/figures/`.
-- `analysis/test_statistics.py` - unit and artifact regression tests (`12` tests).
-- `analysis/requirements.txt` - pinned Python dependencies (`numpy`, `pandas`, `scipy`, `matplotlib`).
-
-## Reproducibility & Software Testing
+## Reproducibility & CI Workflows
 
 ```bash
-# 1. TypeScript engine tests, build, and optional dataset regeneration
+# 1. TypeScript engine tests, build, and synthetic verification check
 cd app
 npm ci
 npm test
 npm run build
-# Optional: npm run benchmark && npx tsx scripts/run_supplementary_experiments.ts && npx tsx scripts/run_synthetic_verification.ts
+npx tsx scripts/run_synthetic_verification.ts
 
-# 2. Python dataset validation, statistical analysis, figures, and unit tests
+# 2. Optional full dataset regeneration (4,200 simulation rows)
+# npm run benchmark && npx tsx scripts/run_supplementary_experiments.ts
+
+# 3. Python validation, statistical analysis, figures, tests, and strict checksum check
 cd ..
 python -m venv .venv
 # Activate .venv, then:
@@ -86,14 +113,17 @@ python -m unittest discover -s analysis -p "test_*.py" -v
 python analysis/verify_checksums.py --verify
 ```
 
+- **Automated CI (`.github/workflows/ci.yml`)** runs `build-and-test` (including deterministic synthetic CV/Flood CSV verification) and `python-reproducibility` (dataset validation, survival analysis, figure regeneration, unit tests, strict JSON/metadata checks, and `verify_checksums.py --verify`).
+- **Full Clean-Clone Reproduction (`.github/workflows/full-reproduction.yml`)** is a manually triggered (`workflow_dispatch`) workflow that regenerates all 4,200 simulation rows plus both synthetic verification CSVs, compares deterministic fields separately from host-dependent `mean_stage*_ms` timings, runs the full Python suite, and uploads a machine-readable `full-reproduction-audit` JSON artifact.
+
 See [`supplementary/REPRODUCTION_GUIDE.md`](supplementary/REPRODUCTION_GUIDE.md), [`supplementary/DATA_DICTIONARY.md`](supplementary/DATA_DICTIONARY.md), [`supplementary/ENVIRONMENT.md`](supplementary/ENVIRONMENT.md), and [`supplementary/AUDIT_REPORT.md`](supplementary/AUDIT_REPORT.md) for full details.
 
 ## Limitations & Validation Scope
 
 All benchmark evacuation layouts, flood-conservation checks, and computer-vision test cases are **synthetic**. Results demonstrate comparative algorithmic routing performance under the specified simulation assumptions rather than calibrated life-safety egress guarantees or empirical physical validation.
 
-## License & Citation
+## License, Archival & Citation
 
 - **Software License:** MIT License (`LICENSE`, Copyright (c) 2026 Suryansh Kabisatpathy).
-- **Research Data:** Generated synthetic datasets and figures in `data/` and `analysis/` are provided for academic verification and reproduction.
-- **Citation:** See [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json) for structured citation and archival metadata.
+- **Dataset Licensing:** Generated synthetic datasets and figures in `data/` and `analysis/` are currently included under the repository archive metadata (`.zenodo.json` sets MIT). All authors should confirm prior to journal submission whether MIT or a dedicated data license (e.g., CC-BY-4.0) applies to the datasets.
+- **Citation & Permanent Archive:** See [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json). A permanent Zenodo DOI will be added here and in `CITATION.cff` once the release tag is archived via Zenodo-GitHub integration.

@@ -63,6 +63,27 @@
   "datasets": {
     "app/benchmark_results.csv": {
       "rows": 600,
+      "columns": [
+        "scenario_id",
+        "trial",
+        "seed",
+        "mode",
+        "agents_total",
+        "evacuated_count",
+        "trapped_count",
+        "safe_evac_rate_pct",
+        "t95_ticks",
+        "t95_seconds",
+        "t100_ticks",
+        "t100_seconds",
+        "reached_95",
+        "reached_100",
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms"
+      ],
       "scenarios": [
         "crowd_hall",
         "kv_school_campus",
@@ -76,6 +97,28 @@
     },
     "data/ablation_5mode.csv": {
       "rows": 1500,
+      "columns": [
+        "scenario_id",
+        "trial",
+        "seed",
+        "mode",
+        "agents_total",
+        "evacuated_count",
+        "trapped_count",
+        "safe_evac_rate_pct",
+        "t95_ticks",
+        "t95_seconds",
+        "t100_ticks",
+        "t100_seconds",
+        "reached_95",
+        "reached_100",
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms",
+        "exit_group_counts"
+      ],
       "scenarios": [
         "crowd_hall",
         "kv_school_campus",
@@ -92,6 +135,28 @@
     },
     "data/sweep_reroute_k.csv": {
       "rows": 360,
+      "columns": [
+        "scenario_id",
+        "trial",
+        "seed",
+        "mode",
+        "agents_total",
+        "evacuated_count",
+        "trapped_count",
+        "safe_evac_rate_pct",
+        "t95_ticks",
+        "t95_seconds",
+        "t100_ticks",
+        "t100_seconds",
+        "reached_95",
+        "reached_100",
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms",
+        "reroute_interval"
+      ],
       "scenarios": [
         "crowd_hall",
         "kv_school_campus",
@@ -104,6 +169,27 @@
     },
     "data/sweep_crowd_N.csv": {
       "rows": 540,
+      "columns": [
+        "scenario_id",
+        "trial",
+        "seed",
+        "mode",
+        "agents_total",
+        "evacuated_count",
+        "trapped_count",
+        "safe_evac_rate_pct",
+        "t95_ticks",
+        "t95_seconds",
+        "t100_ticks",
+        "t100_seconds",
+        "reached_95",
+        "reached_100",
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms"
+      ],
       "scenarios": [
         "crowd_hall",
         "kv_school_campus",
@@ -117,6 +203,29 @@
     },
     "data/sweep_lambda_mu.csv": {
       "rows": 300,
+      "columns": [
+        "scenario_id",
+        "trial",
+        "seed",
+        "mode",
+        "agents_total",
+        "evacuated_count",
+        "trapped_count",
+        "safe_evac_rate_pct",
+        "t95_ticks",
+        "t95_seconds",
+        "t100_ticks",
+        "t100_seconds",
+        "reached_95",
+        "reached_100",
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms",
+        "lambda",
+        "mu"
+      ],
       "scenarios": [
         "kv_school_campus"
       ],
@@ -127,6 +236,33 @@
     },
     "data/val_holdout_seeds.csv": {
       "rows": 900,
+      "columns": [
+        "scenario_id",
+        "trial",
+        "seed",
+        "mode",
+        "agents_total",
+        "evacuated_count",
+        "trapped_count",
+        "safe_evac_rate_pct",
+        "t95_ticks",
+        "t95_seconds",
+        "t100_ticks",
+        "t100_seconds",
+        "reached_95",
+        "reached_100",
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms",
+        "alpha",
+        "beta",
+        "lambda",
+        "mu",
+        "h_crit",
+        "reroute_interval"
+      ],
       "scenarios": [
         "crowd_hall",
         "kv_school_campus",
@@ -138,6 +274,76 @@
         "static_pef"
       ],
       "unique_seeds": 100
+    }
+  },
+  "synthetic_verification": {
+    "cv_synthetic": {
+      "dataset": "data/val_cv_synthetic.csv",
+      "evidence_tier": "internal_synthetic_verification",
+      "rows": 8,
+      "columns": [
+        "condition",
+        "method",
+        "shadow_drop",
+        "stroke_px",
+        "bias_pct",
+        "precision",
+        "recall",
+        "f1",
+        "iou",
+        "bfs_reachable_pct"
+      ],
+      "methods": [
+        "adaptive",
+        "otsu"
+      ],
+      "shadow_drops": [
+        0,
+        80,
+        100,
+        175
+      ],
+      "stroke_widths_px": [
+        1,
+        2,
+        4
+      ],
+      "bfs_reachable_pct_min": 0.0,
+      "bfs_reachable_pct_max": 0.0,
+      "note": "Synthetic 360x240->60x40 renders only (not real photographed floorplans). bfs_reachable_pct=0.0 reflects the closed-border synthetic fixture with no open outer doorway gap."
+    },
+    "flood_ca_200ticks": {
+      "dataset": "data/val_flood_ca_200ticks.csv",
+      "evidence_tier": "internal_synthetic_verification",
+      "rows": 22,
+      "columns": [
+        "test_case",
+        "tick",
+        "total_mass_m",
+        "rel_mass_error_pct",
+        "head_std_m",
+        "wall_seepage_m"
+      ],
+      "test_cases": [
+        "flat_basin",
+        "solid_barrier"
+      ],
+      "ticks_checked": [
+        1,
+        20,
+        40,
+        60,
+        80,
+        100,
+        120,
+        140,
+        160,
+        180,
+        200
+      ],
+      "max_rel_mass_error_pct": 4.2344e-06,
+      "max_wall_seepage_m": 0.0,
+      "note": "Closed-boundary hydrostatic conservation check only (zero rain, zero exits). Does not constitute external shallow-water hydrodynamic solver validation."
     }
   }
 }

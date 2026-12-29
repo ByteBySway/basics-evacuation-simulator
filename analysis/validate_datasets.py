@@ -2,9 +2,15 @@
 """
 BASICs Dataset Validator & Execution Accounting Auditor
 
-Validates all six experimental CSV datasets, seed-set disjointness (S1 vs S2),
-cross-dataset determinism between benchmark_results.csv and ablation_5mode.csv,
-and computes exact effective-parameter configuration accounting across all 4,200 rows.
+Validates:
+  1. All six primary/extended simulation CSV datasets (4,200 execution rows),
+     schemas, finite numeric values, physical conservation laws, tick-second
+     consistency, completion flags, JSON exit_group_counts, and experimental grids.
+  2. Seed-set uniqueness and disjointness (S1 vs S2) plus sweep subsets.
+  3. Cross-dataset determinism between benchmark_results.csv and ablation_5mode.csv.
+  4. Effective-parameter configuration accounting (3,425 unique + 775 repeated).
+  5. Synthetic verification datasets (val_cv_synthetic.csv, val_flood_ca_200ticks.csv),
+     explicitly tagged as internal synthetic verification (not external validation).
 """
 
 from __future__ import annotations
@@ -16,6 +22,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+
+MAX_TICKS = 280
+TICK_SECONDS = 0.5
 
 EXPECTED_ROWS = {
     "app/benchmark_results.csv": 600,
@@ -48,6 +57,15 @@ BASE_COLUMNS = [
     "mean_stage3_ms",
 ]
 
+EXTRA_COLUMNS: dict[str, list[str]] = {
+    "app/benchmark_results.csv": [],
+    "data/ablation_5mode.csv": ["exit_group_counts"],
+    "data/sweep_reroute_k.csv": ["reroute_interval"],
+    "data/sweep_crowd_N.csv": [],
+    "data/sweep_lambda_mu.csv": ["lambda", "mu"],
+    "data/val_holdout_seeds.csv": ["alpha", "beta", "lambda", "mu", "h_crit", "reroute_interval"],
+}
+
 NUMERIC_COLUMNS = [
     "trial",
     "seed",
@@ -66,12 +84,85 @@ NUMERIC_COLUMNS = [
     "mean_stage3_ms",
 ]
 
+INT_COLUMNS = [
+    "trial",
+    "seed",
+    "agents_total",
+    "evacuated_count",
+    "trapped_count",
+    "t95_ticks",
+    "t100_ticks",
+]
+
 VALID_SCENARIOS = {"kv_school_campus", "odisha_flood_ward", "crowd_hall"}
 VALID_BOOLEANS = {"true", "false"}
+
+EXPECTED_MODES: dict[str, set[str]] = {
+    "app/benchmark_results.csv": {"static", "dynamic"},
+    "data/ablation_5mode.csv": {"static_no_pef", "static_pef", "hazard_only", "crowd_only", "dynamic"},
+    "data/sweep_reroute_k.csv": {"dynamic"},
+    "data/sweep_crowd_N.csv": {"static", "dynamic"},
+    "data/sweep_lambda_mu.csv": {"dynamic"},
+    "data/val_holdout_seeds.csv": {"static_pef", "dynamic_tuned", "dynamic_universal"},
+}
+
+EXPECTED_K_VALUES = {1, 2, 5, 10, 20, 40}
+EXPECTED_N_VALUES = {50, 100, 150, 200, 300, 400}
+EXPECTED_LAMBDA_VALUES = {0.0, 5.0, 11.0, 22.0, 40.0}
+EXPECTED_MU_VALUES = {0.0, 0.5, 1.5, 3.0}
+
+# Synthetic verification dataset expectations
+EXPECTED_CV_COLUMNS = [
+    "condition",
+    "method",
+    "shadow_drop",
+    "stroke_px",
+    "bias_pct",
+    "precision",
+    "recall",
+    "f1",
+    "iou",
+    "bfs_reachable_pct",
+]
+
+EXPECTED_CV_CONFIGS = {
+    ("uniform_4px", "otsu", 0, 4, 14),
+    ("uniform_4px", "adaptive", 0, 4, 14),
+    ("shadow80_4px", "otsu", 80, 4, 14),
+    ("shadow80_4px", "adaptive", 80, 4, 14),
+    ("shadow175_4px", "otsu", 175, 4, 14),
+    ("shadow175_4px", "adaptive", 175, 4, 14),
+    ("shadow100_2px", "adaptive", 100, 2, 14),
+    ("shadow100_1px", "adaptive", 100, 1, 14),
+}
+
+EXPECTED_FLOOD_COLUMNS = [
+    "test_case",
+    "tick",
+    "total_mass_m",
+    "rel_mass_error_pct",
+    "head_std_m",
+    "wall_seepage_m",
+]
+
+EXPECTED_FLOOD_CASES = {"flat_basin", "solid_barrier"}
+EXPECTED_FLOOD_TICKS = [1, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200]
 
 
 def generate_seed_set(base_seed: int, count: int = 100) -> list[int]:
     return [((base_seed + 7919 * i) & 0xFFFFFFFF) for i in range(count)]
+
+
+def validate_seed_sets(s1: list[int], s2: list[int], expected_count: int = 100) -> None:
+    if len(s1) != expected_count or len(set(s1)) != expected_count:
+        raise AssertionError(f"Primary seed set S1 must have {expected_count} distinct seeds.")
+    if len(s2) != expected_count or len(set(s2)) != expected_count:
+        raise AssertionError(f"Held-out seed set S2 must have {expected_count} distinct seeds.")
+    overlap = set(s1).intersection(set(s2))
+    if overlap:
+        raise AssertionError(
+            f"Primary S1 and held-out S2 seed sets must be disjoint; found {len(overlap)} overlapping seeds."
+        )
 
 
 def load_scenario_defaults(root: Path) -> dict[str, dict[str, Any]]:
@@ -84,6 +175,315 @@ def load_scenario_defaults(root: Path) -> dict[str, dict[str, Any]]:
             **data["defaultParams"],
         }
     return defaults
+
+
+def _assert_integer_values(rel_path: str, col: str, vals: np.ndarray) -> None:
+    if not np.all(np.isfinite(vals)):
+        raise AssertionError(f"{rel_path}: non-finite values in integer column {col}")
+    if not np.all(np.abs(vals - np.round(vals)) <= 1e-9):
+        raise AssertionError(f"{rel_path}: non-integer values detected in column {col}")
+
+
+def _validate_exit_group_counts(rel_path: str, df: pd.DataFrame) -> None:
+    for idx, row in df.iterrows():
+        raw = row["exit_group_counts"]
+        if pd.isna(raw) or not isinstance(raw, str) or not raw.strip():
+            raise AssertionError(f"{rel_path} row {idx}: missing or invalid exit_group_counts")
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise AssertionError(f"{rel_path} row {idx}: invalid JSON in exit_group_counts: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise AssertionError(f"{rel_path} row {idx}: exit_group_counts must be a JSON object")
+        total = 0
+        for key, val in parsed.items():
+            if not isinstance(key, str) or not key:
+                raise AssertionError(f"{rel_path} row {idx}: invalid exit group key {key!r}")
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                raise AssertionError(
+                    f"{rel_path} row {idx}: exit_group_counts[{key!r}] must be a non-negative int, got {val!r}"
+                )
+            total += val
+        expected_evac = int(row["evacuated_count"])
+        if total != expected_evac:
+            raise AssertionError(
+                f"{rel_path} row {idx}: sum(exit_group_counts)={total} != evacuated_count={expected_evac}"
+            )
+
+
+def validate_simulation_dataframe(rel_path: str, df: pd.DataFrame, expected_n: int | None = None) -> None:
+    """Validate schema, numeric integrity, physical laws, flags, and experimental design for one simulation CSV."""
+    if expected_n is not None and len(df) != expected_n:
+        raise AssertionError(f"{rel_path}: expected {expected_n} rows, found {len(df)}")
+
+    required_cols = BASE_COLUMNS + EXTRA_COLUMNS.get(rel_path, [])
+    missing_cols = [c for c in required_cols if c not in df.columns]
+    if missing_cols:
+        raise AssertionError(f"{rel_path}: missing required columns {missing_cols}")
+
+    if df[required_cols].isna().any().any():
+        bad_cols = [c for c in required_cols if df[c].isna().any()]
+        raise AssertionError(f"{rel_path}: contains missing/NaN values in columns {bad_cols}")
+
+    numeric_cols = list(NUMERIC_COLUMNS)
+    for col in EXTRA_COLUMNS.get(rel_path, []):
+        if col != "exit_group_counts":
+            numeric_cols.append(col)
+
+    for col in numeric_cols:
+        vals = pd.to_numeric(df[col], errors="raise").to_numpy(dtype=float)
+        if not np.all(np.isfinite(vals)):
+            raise AssertionError(f"{rel_path}: non-finite values in {col}")
+        if col in INT_COLUMNS or col == "reroute_interval":
+            _assert_integer_values(rel_path, col, vals)
+
+    # Boolean columns
+    for bcol in ("reached_95", "reached_100"):
+        norm_b = df[bcol].astype(str).str.lower()
+        if not norm_b.isin(VALID_BOOLEANS).all():
+            raise AssertionError(f"{rel_path}: invalid boolean values in {bcol}")
+
+    r95 = df["reached_95"].astype(str).str.lower() == "true"
+    r100 = df["reached_100"].astype(str).str.lower() == "true"
+
+    # Categorical domain checks
+    bad_sc = set(df["scenario_id"].unique()) - VALID_SCENARIOS
+    if bad_sc:
+        raise AssertionError(f"{rel_path}: invalid scenario_ids {sorted(bad_sc)}")
+    if rel_path in EXPECTED_MODES:
+        observed_modes = set(df["mode"].unique())
+        if observed_modes != EXPECTED_MODES[rel_path]:
+            raise AssertionError(
+                f"{rel_path}: mode set mismatch; expected {sorted(EXPECTED_MODES[rel_path])}, "
+                f"found {sorted(observed_modes)}"
+            )
+
+    # Non-negativity & physical conservation
+    n_ag = pd.to_numeric(df["agents_total"]).to_numpy(dtype=float)
+    evac = pd.to_numeric(df["evacuated_count"]).to_numpy(dtype=float)
+    trap = pd.to_numeric(df["trapped_count"]).to_numpy(dtype=float)
+    if np.any(n_ag <= 0):
+        raise AssertionError(f"{rel_path}: agents_total must be > 0")
+    if np.any(evac < 0) or np.any(trap < 0):
+        raise AssertionError(f"{rel_path}: evacuated_count and trapped_count must be >= 0")
+    if np.any(evac + trap > n_ag):
+        raise AssertionError(f"{rel_path}: conservation violation (evacuated_count + trapped_count > agents_total)")
+
+    # Safe evacuation rate consistency (2-dp in benchmark_results.csv, 4-dp in data/*.csv)
+    safe_rate = pd.to_numeric(df["safe_evac_rate_pct"]).to_numpy(dtype=float)
+    expected_safe = 100.0 * evac / n_ag
+    safe_tol = 0.0051 if rel_path == "app/benchmark_results.csv" else 0.00051
+    max_safe_err = float(np.max(np.abs(safe_rate - expected_safe)))
+    if max_safe_err > safe_tol:
+        raise AssertionError(
+            f"{rel_path}: safe_evac_rate_pct inconsistent with 100*E/N (max err={max_safe_err:.6f} > tol={safe_tol})"
+        )
+
+    # Tick-second consistency & horizon bounds
+    t95 = pd.to_numeric(df["t95_ticks"]).to_numpy(dtype=float)
+    t95s = pd.to_numeric(df["t95_seconds"]).to_numpy(dtype=float)
+    t100 = pd.to_numeric(df["t100_ticks"]).to_numpy(dtype=float)
+    t100s = pd.to_numeric(df["t100_seconds"]).to_numpy(dtype=float)
+
+    if np.any(np.abs(t95s - TICK_SECONDS * t95) > 1e-6):
+        raise AssertionError(f"{rel_path}: t95_seconds != 0.5 * t95_ticks")
+    if np.any(np.abs(t100s - TICK_SECONDS * t100) > 1e-6):
+        raise AssertionError(f"{rel_path}: t100_seconds != 0.5 * t100_ticks")
+    if np.any((t95 < 0) | (t95 > MAX_TICKS)) or np.any((t100 < 0) | (t100 > MAX_TICKS)):
+        raise AssertionError(f"{rel_path}: event ticks out of [0, {MAX_TICKS}] horizon")
+    if np.any(t95 > t100):
+        raise AssertionError(f"{rel_path}: t95_ticks > t100_ticks")
+
+    # Completion flag consistency against 280-tick administrative horizon
+    if np.any((~r95.to_numpy()) & (t95 != MAX_TICKS)):
+        raise AssertionError(f"{rel_path}: reached_95=false must have t95_ticks == {MAX_TICKS}")
+    if np.any((~r100.to_numpy()) & (t100 != MAX_TICKS)):
+        raise AssertionError(f"{rel_path}: reached_100=false must have t100_ticks == {MAX_TICKS}")
+    if np.any(r100.to_numpy() & (~r95.to_numpy())):
+        raise AssertionError(f"{rel_path}: reached_100=true requires reached_95=true")
+    if np.any(r95.to_numpy() & (expected_safe < 95.0 - 1e-9)):
+        raise AssertionError(f"{rel_path}: reached_95=true but final evacuated rate < 95%")
+    if np.any(r100.to_numpy() & (evac != n_ag)):
+        raise AssertionError(f"{rel_path}: reached_100=true but evacuated_count != agents_total")
+
+    # Non-negative continuous telemetry fields
+    for col in (
+        "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent",
+        "mean_stage1_ms",
+        "mean_stage2_ms",
+        "mean_stage3_ms",
+    ):
+        if np.any(pd.to_numeric(df[col]).to_numpy(dtype=float) < 0.0):
+            raise AssertionError(f"{rel_path}: negative values in {col}")
+
+    # Dataset-specific parameter & design validations
+    if rel_path == "data/ablation_5mode.csv":
+        _validate_exit_group_counts(rel_path, df)
+    elif rel_path == "data/sweep_reroute_k.csv":
+        ks = set(int(v) for v in pd.to_numeric(df["reroute_interval"]).unique())
+        if ks != EXPECTED_K_VALUES:
+            raise AssertionError(
+                f"{rel_path}: reroute_interval grid mismatch; expected {sorted(EXPECTED_K_VALUES)}, found {sorted(ks)}"
+            )
+    elif rel_path == "data/sweep_crowd_N.csv":
+        ns = set(int(v) for v in pd.to_numeric(df["agents_total"]).unique())
+        if ns != EXPECTED_N_VALUES:
+            raise AssertionError(
+                f"{rel_path}: agents_total grid mismatch; expected {sorted(EXPECTED_N_VALUES)}, found {sorted(ns)}"
+            )
+    elif rel_path == "data/sweep_lambda_mu.csv":
+        if set(df["scenario_id"].unique()) != {"kv_school_campus"}:
+            raise AssertionError(f"{rel_path}: expected scenario_id == kv_school_campus only")
+        lams = set(round(float(v), 6) for v in pd.to_numeric(df["lambda"]).unique())
+        mus = set(round(float(v), 6) for v in pd.to_numeric(df["mu"]).unique())
+        if lams != EXPECTED_LAMBDA_VALUES or mus != EXPECTED_MU_VALUES:
+            raise AssertionError(
+                f"{rel_path}: (lambda, mu) grid mismatch; got lambdas={sorted(lams)}, mus={sorted(mus)}"
+            )
+    elif rel_path == "data/val_holdout_seeds.csv":
+        for pcol in ("alpha", "beta", "lambda", "mu", "h_crit"):
+            if np.any(pd.to_numeric(df[pcol]).to_numpy(dtype=float) < 0.0):
+                raise AssertionError(f"{rel_path}: negative parameter values in {pcol}")
+        if np.any(pd.to_numeric(df["reroute_interval"]).to_numpy(dtype=float) < 1.0):
+            raise AssertionError(f"{rel_path}: reroute_interval must be >= 1")
+
+
+def validate_synthetic_cv(root: Path, df: pd.DataFrame | None = None) -> dict[str, Any]:
+    """Validate data/val_cv_synthetic.csv (internal synthetic verification, NOT real photos)."""
+    rel_path = "data/val_cv_synthetic.csv"
+    if df is None:
+        full_path = root / rel_path
+        if not full_path.exists():
+            raise FileNotFoundError(f"Missing synthetic CV dataset: {rel_path}")
+        df = pd.read_csv(full_path)
+
+    if len(df) != 8:
+        raise AssertionError(f"{rel_path}: expected 8 rows, found {len(df)}")
+    missing = [c for c in EXPECTED_CV_COLUMNS if c not in df.columns]
+    if missing:
+        raise AssertionError(f"{rel_path}: missing columns {missing}")
+    if df[EXPECTED_CV_COLUMNS].isna().any().any():
+        raise AssertionError(f"{rel_path}: contains NaN/missing values")
+
+    configs = set()
+    for idx, row in df.iterrows():
+        cond = str(row["condition"])
+        method = str(row["method"])
+        drop = int(row["shadow_drop"])
+        stroke = int(row["stroke_px"])
+        bias = int(row["bias_pct"])
+        configs.add((cond, method, drop, stroke, bias))
+
+        if method not in {"otsu", "adaptive"}:
+            raise AssertionError(f"{rel_path} row {idx}: invalid method {method!r}")
+        if drop < 0 or stroke < 1 or bias < 0:
+            raise AssertionError(f"{rel_path} row {idx}: invalid rendering/threshold parameters")
+
+        p = float(row["precision"])
+        r = float(row["recall"])
+        f1 = float(row["f1"])
+        iou = float(row["iou"])
+        bfs = float(row["bfs_reachable_pct"])
+        for name, val in (("precision", p), ("recall", r), ("f1", f1), ("iou", iou)):
+            if not math.isfinite(val) or not (0.0 <= val <= 1.0):
+                raise AssertionError(f"{rel_path} row {idx}: {name}={val} outside [0, 1]")
+        if not math.isfinite(bfs) or not (0.0 <= bfs <= 100.0):
+            raise AssertionError(f"{rel_path} row {idx}: bfs_reachable_pct={bfs} outside [0, 100]")
+
+        expected_f1 = (2.0 * p * r / (p + r)) if (p + r) > 0 else 0.0
+        if abs(f1 - expected_f1) > 2e-3:
+            raise AssertionError(
+                f"{rel_path} row {idx}: f1={f1:.4f} inconsistent with 2PR/(P+R)={expected_f1:.4f}"
+            )
+        denom_iou = p + r - p * r
+        expected_iou = (p * r / denom_iou) if denom_iou > 0 else 0.0
+        if abs(iou - expected_iou) > 2e-3:
+            raise AssertionError(
+                f"{rel_path} row {idx}: iou={iou:.4f} inconsistent with PR/(P+R-PR)={expected_iou:.4f}"
+            )
+
+    if configs != EXPECTED_CV_CONFIGS:
+        raise AssertionError(
+            f"{rel_path}: configuration set mismatch; missing={sorted(EXPECTED_CV_CONFIGS - configs)}, "
+            f"extra={sorted(configs - EXPECTED_CV_CONFIGS)}"
+        )
+
+    return {
+        "dataset": rel_path,
+        "evidence_tier": "internal_synthetic_verification",
+        "rows": int(len(df)),
+        "columns": list(df.columns),
+        "methods": sorted(df["method"].unique().tolist()),
+        "shadow_drops": sorted(int(v) for v in df["shadow_drop"].unique()),
+        "stroke_widths_px": sorted(int(v) for v in df["stroke_px"].unique()),
+        "bfs_reachable_pct_min": float(df["bfs_reachable_pct"].min()),
+        "bfs_reachable_pct_max": float(df["bfs_reachable_pct"].max()),
+        "note": (
+            "Synthetic 360x240->60x40 renders only (not real photographed floorplans). "
+            "bfs_reachable_pct=0.0 reflects the closed-border synthetic fixture with no open outer doorway gap."
+        ),
+    }
+
+
+def validate_synthetic_flood(root: Path, df: pd.DataFrame | None = None) -> dict[str, Any]:
+    """Validate data/val_flood_ca_200ticks.csv (internal synthetic hydrostatic check)."""
+    rel_path = "data/val_flood_ca_200ticks.csv"
+    if df is None:
+        full_path = root / rel_path
+        if not full_path.exists():
+            raise FileNotFoundError(f"Missing synthetic flood dataset: {rel_path}")
+        df = pd.read_csv(full_path)
+
+    if len(df) != 22:
+        raise AssertionError(f"{rel_path}: expected 22 rows, found {len(df)}")
+    missing = [c for c in EXPECTED_FLOOD_COLUMNS if c not in df.columns]
+    if missing:
+        raise AssertionError(f"{rel_path}: missing columns {missing}")
+    if df[EXPECTED_FLOOD_COLUMNS].isna().any().any():
+        raise AssertionError(f"{rel_path}: contains NaN/missing values")
+
+    cases = set(df["test_case"].unique())
+    if cases != EXPECTED_FLOOD_CASES:
+        raise AssertionError(
+            f"{rel_path}: test_case mismatch; expected {sorted(EXPECTED_FLOOD_CASES)}, found {sorted(cases)}"
+        )
+
+    for col in ("tick", "total_mass_m", "rel_mass_error_pct", "head_std_m", "wall_seepage_m"):
+        vals = pd.to_numeric(df[col], errors="raise").to_numpy(dtype=float)
+        if not np.all(np.isfinite(vals)):
+            raise AssertionError(f"{rel_path}: non-finite values in {col}")
+        if np.any(vals < 0.0):
+            raise AssertionError(f"{rel_path}: negative values in {col}")
+
+    for tc in sorted(EXPECTED_FLOOD_CASES):
+        sub = df[df["test_case"] == tc]
+        ticks = [int(v) for v in sub["tick"].tolist()]
+        if ticks != EXPECTED_FLOOD_TICKS:
+            raise AssertionError(
+                f"{rel_path} ({tc}): tick sequence mismatch; expected {EXPECTED_FLOOD_TICKS}, found {ticks}"
+            )
+        max_rel_err = float(pd.to_numeric(sub["rel_mass_error_pct"]).max())
+        max_seep = float(pd.to_numeric(sub["wall_seepage_m"]).max())
+        if max_rel_err >= 1e-4:
+            raise AssertionError(f"{rel_path} ({tc}): rel_mass_error_pct={max_rel_err} exceeds 1e-4% ceiling")
+        if max_seep != 0.0:
+            raise AssertionError(f"{rel_path} ({tc}): wall_seepage_m={max_seep} violates wall impermeability")
+
+    return {
+        "dataset": rel_path,
+        "evidence_tier": "internal_synthetic_verification",
+        "rows": int(len(df)),
+        "columns": list(df.columns),
+        "test_cases": sorted(cases),
+        "ticks_checked": EXPECTED_FLOOD_TICKS,
+        "max_rel_mass_error_pct": float(pd.to_numeric(df["rel_mass_error_pct"]).max()),
+        "max_wall_seepage_m": float(pd.to_numeric(df["wall_seepage_m"]).max()),
+        "note": (
+            "Closed-boundary hydrostatic conservation check only (zero rain, zero exits). "
+            "Does not constitute external shallow-water hydrodynamic solver validation."
+        ),
+    }
 
 
 def effective_config_key(
@@ -164,8 +564,7 @@ def effective_config_key(
 def validate_all(root: Path) -> dict[str, Any]:
     s1 = generate_seed_set(202627, 100)
     s2 = generate_seed_set(900001, 100)
-    assert len(set(s1)) == 100 and len(set(s2)) == 100
-    assert set(s1).isdisjoint(set(s2)), "Primary S1 and held-out S2 seed sets must be disjoint!"
+    validate_seed_sets(s1, s2, expected_count=100)
 
     sc_defaults = load_scenario_defaults(root)
     dfs: dict[str, pd.DataFrame] = {}
@@ -176,49 +575,30 @@ def validate_all(root: Path) -> dict[str, Any]:
         if not full_path.exists():
             raise FileNotFoundError(f"Missing required dataset: {rel_path}")
         df = pd.read_csv(full_path)
-        if len(df) != expected_n:
-            raise AssertionError(f"{rel_path}: expected {expected_n} rows, found {len(df)}")
-
-        missing_cols = [c for c in BASE_COLUMNS if c not in df.columns]
-        if missing_cols:
-            raise AssertionError(f"{rel_path}: missing columns {missing_cols}")
-
-        if df[BASE_COLUMNS].isna().any().any():
-            raise AssertionError(f"{rel_path}: contains missing/NaN values in base columns")
-
-        for col in NUMERIC_COLUMNS:
-            vals = pd.to_numeric(df[col], errors="raise").to_numpy(dtype=float)
-            if not np.all(np.isfinite(vals)):
-                raise AssertionError(f"{rel_path}: non-finite values in {col}")
-
-        for bcol in ("reached_95", "reached_100"):
-            norm_b = df[bcol].astype(str).str.lower()
-            if not norm_b.isin(VALID_BOOLEANS).all():
-                raise AssertionError(f"{rel_path}: invalid boolean values in {bcol}")
-
-        bad_sc = set(df["scenario_id"].unique()) - VALID_SCENARIOS
-        if bad_sc:
-            raise AssertionError(f"{rel_path}: invalid scenario_ids {bad_sc}")
-
-        # Conservation check: evacuated + trapped <= agents_total (at t=280 some agents may still be active if uncensored? Wait: active+evac+trap == total)
-        if (df["evacuated_count"] + df["trapped_count"] > df["agents_total"]).any():
-            raise AssertionError(f"{rel_path}: evacuated + trapped > agents_total")
+        validate_simulation_dataframe(rel_path, df, expected_n=expected_n)
 
         dfs[rel_path] = df
         dataset_reports[rel_path] = {
             "rows": int(len(df)),
+            "columns": list(df.columns),
             "scenarios": sorted(df["scenario_id"].unique().tolist()),
             "modes": sorted(df["mode"].unique().tolist()),
             "unique_seeds": int(df["seed"].nunique()),
         }
 
-    # Verify seed assignments per dataset
-    assert set(dfs["app/benchmark_results.csv"]["seed"]) == set(s1)
-    assert set(dfs["data/ablation_5mode.csv"]["seed"]) == set(s1)
-    assert set(dfs["data/sweep_reroute_k.csv"]["seed"]) == set(s1[:20])
-    assert set(dfs["data/sweep_crowd_N.csv"]["seed"]) == set(s1[:15])
-    assert set(dfs["data/sweep_lambda_mu.csv"]["seed"]) == set(s1[:15])
-    assert set(dfs["data/val_holdout_seeds.csv"]["seed"]) == set(s2)
+    # Verify exact seed assignments per dataset
+    if set(dfs["app/benchmark_results.csv"]["seed"]) != set(s1):
+        raise AssertionError("app/benchmark_results.csv seed set does not match S1[0..99]")
+    if set(dfs["data/ablation_5mode.csv"]["seed"]) != set(s1):
+        raise AssertionError("data/ablation_5mode.csv seed set does not match S1[0..99]")
+    if set(dfs["data/sweep_reroute_k.csv"]["seed"]) != set(s1[:20]):
+        raise AssertionError("data/sweep_reroute_k.csv seed set does not match S1[0..19]")
+    if set(dfs["data/sweep_crowd_N.csv"]["seed"]) != set(s1[:15]):
+        raise AssertionError("data/sweep_crowd_N.csv seed set does not match S1[0..14]")
+    if set(dfs["data/sweep_lambda_mu.csv"]["seed"]) != set(s1[:15]):
+        raise AssertionError("data/sweep_lambda_mu.csv seed set does not match S1[0..14]")
+    if set(dfs["data/val_holdout_seeds.csv"]["seed"]) != set(s2):
+        raise AssertionError("data/val_holdout_seeds.csv seed set does not match S2[0..99]")
 
     # Cross-dataset consistency: benchmark_results.csv vs ablation_5mode.csv (static_pef & dynamic)
     df_b = dfs["app/benchmark_results.csv"].copy()
@@ -234,7 +614,9 @@ def validate_all(root: Path) -> dict[str, Any]:
         suffixes=("_bench", "_abl"),
     )
     if len(merged) != 600:
-        raise AssertionError(f"Expected 600 matched pairs between benchmark and ablation, got {len(merged)}")
+        raise AssertionError(
+            f"Expected 600 matched pairs between benchmark and ablation, got {len(merged)}"
+        )
 
     for exact_col in [
         "evacuated_count",
@@ -249,14 +631,34 @@ def validate_all(root: Path) -> dict[str, Any]:
         if not (c_b == c_a).all():
             raise AssertionError(f"Cross-dataset mismatch in {exact_col}")
 
-    max_safe_diff = float((merged["safe_evac_rate_pct_bench"] - merged["safe_evac_rate_pct_abl"]).abs().max())
+    max_safe_diff = float(
+        (merged["safe_evac_rate_pct_bench"] - merged["safe_evac_rate_pct_abl"]).abs().max()
+    )
     if max_safe_diff > 0.0051:
-        raise AssertionError(f"safe_evac_rate_pct diff exceeded 2-decimal rounding tolerance: {max_safe_diff}")
+        raise AssertionError(
+            f"safe_evac_rate_pct diff exceeded 2-decimal rounding tolerance: {max_safe_diff}"
+        )
 
-    max_rho_diff = float((merged["peak_bottleneck_density_agents_m2_bench"] - merged["peak_bottleneck_density_agents_m2_abl"]).abs().max())
-    max_cong_diff = float((merged["congested_agent_ticks_per_agent_bench"] - merged["congested_agent_ticks_per_agent_abl"]).abs().max())
+    max_rho_diff = float(
+        (
+            merged["peak_bottleneck_density_agents_m2_bench"]
+            - merged["peak_bottleneck_density_agents_m2_abl"]
+        )
+        .abs()
+        .max()
+    )
+    max_cong_diff = float(
+        (
+            merged["congested_agent_ticks_per_agent_bench"]
+            - merged["congested_agent_ticks_per_agent_abl"]
+        )
+        .abs()
+        .max()
+    )
     if max_rho_diff > 1e-4 or max_cong_diff > 1e-4:
-        raise AssertionError(f"Density/congestion mismatch: rho={max_rho_diff}, cong={max_cong_diff}")
+        raise AssertionError(
+            f"Cross-dataset density/congestion mismatch: rho={max_rho_diff}, cong={max_cong_diff}"
+        )
 
     # Effective configuration accounting
     seen_configs: set[tuple[Any, ...]] = set()
@@ -266,7 +668,6 @@ def validate_all(root: Path) -> dict[str, Any]:
     for rel_path in EXPECTED_ROWS:
         df = dfs[rel_path]
         keys = [effective_config_key(rel_path, row, sc_defaults) for _, row in df.iterrows()]
-        # Check intra-file uniqueness
         if len(set(keys)) != len(keys):
             raise AssertionError(f"{rel_path}: duplicate effective configurations within file!")
         new_unique = sum(1 for k in keys if k not in seen_configs)
@@ -281,6 +682,10 @@ def validate_all(root: Path) -> dict[str, Any]:
                 "reused_configs": reused,
             }
         )
+
+    # Synthetic verification datasets (internal computational checks)
+    cv_audit = validate_synthetic_cv(root)
+    flood_audit = validate_synthetic_flood(root)
 
     audit = {
         "total_executed_rows": total_exec,
@@ -302,6 +707,10 @@ def validate_all(root: Path) -> dict[str, Any]:
             "max_congested_ticks_diff": round(max_cong_diff, 6),
         },
         "datasets": dataset_reports,
+        "synthetic_verification": {
+            "cv_synthetic": cv_audit,
+            "flood_ca_200ticks": flood_audit,
+        },
     }
     return audit
 
@@ -317,7 +726,14 @@ def main() -> None:
     print(f"Unique configs      : {audit['unique_configurations']}")
     print(f"Repeated executions : {audit['repeated_executions']}")
     for row in audit["accounting_breakdown"]:
-        print(f"  - {row['dataset']:30s} | exec={row['executed_rows']:4d} | new={row['new_unique_configs']:4d} | reused={row['reused_configs']:3d}")
+        print(
+            f"  - {row['dataset']:30s} | exec={row['executed_rows']:4d} | "
+            f"new={row['new_unique_configs']:4d} | reused={row['reused_configs']:3d}"
+        )
+    cv = audit["synthetic_verification"]["cv_synthetic"]
+    fl = audit["synthetic_verification"]["flood_ca_200ticks"]
+    print(f"Synthetic CV check  : PASS ({cv['rows']} rows, bfs_reachable_pct=[{cv['bfs_reachable_pct_min']}, {cv['bfs_reachable_pct_max']}])")
+    print(f"Synthetic Flood chk : PASS ({fl['rows']} rows, max_rel_err={fl['max_rel_mass_error_pct']:.4e}%, max_seep={fl['max_wall_seepage_m']})")
     print(f"Wrote {out_path}")
 
 

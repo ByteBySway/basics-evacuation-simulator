@@ -1,6 +1,6 @@
 import { SimulationInstance } from './simulation.ts';
 import { CellType, GRID_HEIGHT, GRID_SIZE, GRID_WIDTH } from './types.ts';
-import { isEvacuationSink } from '../scenarios/schema.ts';
+import { NEIGHBORS, groupExitClusters, inBounds } from './geometry.ts';
 
 export type ExitZoneStatus = 'CLEAR' | 'HAZARD' | 'LOCKED';
 
@@ -18,9 +18,6 @@ export interface ExitZoneSummary {
   status: ExitZoneStatus;
 }
 
-const DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
-
 function quadrantLabel(cx: number, cy: number, isShelter: boolean): string {
   const horiz = cx < GRID_WIDTH * 0.33 ? 'W' : cx > GRID_WIDTH * 0.67 ? 'E' : '';
   const vert = cy < GRID_HEIGHT * 0.33 ? 'N' : cy > GRID_HEIGHT * 0.67 ? 'S' : '';
@@ -36,38 +33,7 @@ export function summarizeExitLoad(sim: SimulationInstance): ExitZoneSummary[] {
   const { cellType, exitOpen, hazard } = sim.grid;
   const hCrit = sim.params.hCrit;
 
-  const groupOfCell = new Int16Array(GRID_SIZE);
-  groupOfCell.fill(-1);
-  const queue = new Int32Array(GRID_SIZE);
-  const clusters: number[][] = [];
-
-  for (let i = 0; i < GRID_SIZE; i++) {
-    if (!isEvacuationSink(cellType[i]) || groupOfCell[i] !== -1) continue;
-    const gid = clusters.length;
-    const members: number[] = [];
-    let head = 0;
-    let tail = 0;
-    queue[tail++] = i;
-    groupOfCell[i] = gid;
-
-    while (head < tail) {
-      const cur = queue[head++];
-      members.push(cur);
-      const cx = cur % GRID_WIDTH;
-      const cy = (cur - cx) / GRID_WIDTH;
-      for (let n = 0; n < 8; n++) {
-        const nx = cx + DX[n];
-        const ny = cy + DY[n];
-        if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
-        const nIdx = ny * GRID_WIDTH + nx;
-        if (isEvacuationSink(cellType[nIdx]) && groupOfCell[nIdx] === -1) {
-          groupOfCell[nIdx] = gid;
-          queue[tail++] = nIdx;
-        }
-      }
-    }
-    clusters.push(members);
-  }
+  const { groupOfCell, clusters } = groupExitClusters(cellType);
 
   const counts = new Int32Array(clusters.length);
   let totalEvac = 0;
@@ -97,10 +63,10 @@ export function summarizeExitLoad(sim: SimulationInstance): ExitZoneSummary[] {
       if (exitOpen[idx] === 1) openCells++;
       maxHazard = Math.max(maxHazard, hazard[idx]);
 
-      for (let n = 0; n < 8; n++) {
-        const nx = cx + DX[n];
-        const ny = cy + DY[n];
-        if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
+      for (const { dx, dy } of NEIGHBORS) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (!inBounds(nx, ny)) continue;
         const nIdx = ny * GRID_WIDTH + nx;
         if (cellType[nIdx] !== CellType.WALL) {
           maxHazard = Math.max(maxHazard, hazard[nIdx]);
@@ -135,7 +101,7 @@ export function summarizeExitLoad(sim: SimulationInstance): ExitZoneSummary[] {
 
 /**
  * Generates a deterministic JSON telemetry & sensor-state snapshot packet suitable
- * for Phase-2 ESP32 corridor signage relays or exhibition audit logging.
+ * for audit logging or downstream signage relays.
  */
 export function buildSensorSnapshotJson(
   dynamicSim: SimulationInstance,
@@ -167,12 +133,16 @@ export function buildSensorSnapshotJson(
     scenarioId: dynamicSim.scenario.id,
     scenarioName: dynamicSim.scenario.name,
     hazardMode: dynamicSim.scenario.hazardMode,
+    hazardUnits: dynamicSim.scenario.hazardMode === 'flood' ? 'meters' : 'normalized_intensity_0_1',
     tick: dynamicSim.tick,
+    maxTicks: dynamicSim.maxTicks,
+    completionStatus: dynamicSim.completionStatus,
     timeSeconds: Number((dynamicSim.tick * tickSec).toFixed(2)),
     dynamicTelemetry: {
       safeEvacRatePct: Number(dynamicSim.lastTelemetry.evacuationRatePct.toFixed(2)),
       evacuatedCount: dynamicSim.lastTelemetry.evacuatedCount,
       trappedCount: dynamicSim.lastTelemetry.trappedCount,
+      activeCount: dynamicSim.lastTelemetry.activeCount,
       congestedAgentTicksPerAgent: Number(
         dynamicSim.lastTelemetry.congestedAgentTicksPerAgent.toFixed(2)
       ),
@@ -184,6 +154,8 @@ export function buildSensorSnapshotJson(
       ? {
           safeEvacRatePct: Number(staticSim.lastTelemetry.evacuationRatePct.toFixed(2)),
           trappedCount: staticSim.lastTelemetry.trappedCount,
+          activeCount: staticSim.lastTelemetry.activeCount,
+          completionStatus: staticSim.completionStatus,
         }
       : null,
     exitZones,

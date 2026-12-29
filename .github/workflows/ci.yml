@@ -2,16 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, research-release-hardening]
   pull_request:
     branches: [main]
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,9 +16,32 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+      - name: Install Node dependencies
+        working-directory: app
+        run: npm ci
+      - name: Run TypeScript unit tests
+        working-directory: app
+        run: npm test
+      - name: Type-check and build single-file production bundle
+        working-directory: app
+        run: npm run build
+      - name: Regenerate and deterministically verify synthetic CV & Flood CA CSVs
+        run: |
+          mkdir -p /tmp/basics_syn_baseline/data
+          cp data/val_cv_synthetic.csv /tmp/basics_syn_baseline/data/val_cv_synthetic.csv
+          cp data/val_flood_ca_200ticks.csv /tmp/basics_syn_baseline/data/val_flood_ca_200ticks.csv
+          (cd app && npx tsx scripts/run_synthetic_verification.ts)
+          python3 - <<'PY'
+          from pathlib import Path
+          for rel in ("data/val_cv_synthetic.csv", "data/val_flood_ca_200ticks.csv"):
+              base = Path("/tmp/basics_syn_baseline") / rel
+              regen = Path(rel)
+              b_txt = base.read_bytes().replace(b"\r\n", b"\n")
+              r_txt = regen.read_bytes().replace(b"\r\n", b"\n")
+              if b_txt != r_txt:
+                  raise AssertionError(f"Synthetic verification output mismatch for {rel}")
+              print(f"[MATCH] {rel} matches committed artifact byte-for-byte (LF-normalized)")
+          PY
 
   python-reproducibility:
     runs-on: ubuntu-latest
@@ -30,17 +50,64 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Install Python dependencies
+      - name: Install pinned Python dependencies
         run: python -m pip install --upgrade pip && pip install -r analysis/requirements.txt
-      - name: Validate datasets and execution accounting
+      - name: Verify committed SHA-256 checksum manifest (no regeneration)
+        run: python analysis/verify_checksums.py --verify
+      - name: Validate datasets, synthetic checks, and execution accounting
         run: python analysis/validate_datasets.py
       - name: Run survival and statistical analysis
         run: python analysis/survival_analysis.py
-      - name: Regenerate Figures 3-6
-        run: python analysis/generate_figures.py
-      - name: Run Python statistical & artifact unit tests
+      - name: Regenerate Figures 3-6 and verify PNG integrity
+        run: |
+          mkdir -p /tmp/basics_figs_base
+          cp analysis/figures/*.png /tmp/basics_figs_base/
+          python analysis/generate_figures.py
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          sig = b"\x89PNG\r\n\x1a\n"
+          for name in (
+              "fig3_primary_benchmark.png",
+              "fig4_ablation_and_exits.png",
+              "fig5_sensitivity.png",
+              "fig6_scalability.png",
+          ):
+              p = Path("analysis/figures") / name
+              data = p.read_bytes()
+              if not data.startswith(sig) or len(data) < 20_000:
+                  raise AssertionError(f"Regenerated figure {p} is invalid or unexpectedly small ({len(data)} bytes)")
+              print(f"[PASS] Regenerated valid PNG: {p} ({len(data)} bytes)")
+              # Restore committed PNG before manifest check (matplotlib/libpng bytes vary across OS font stacks)
+              shutil.copy2(Path("/tmp/basics_figs_base") / name, p)
+          PY
+      - name: Run Python statistical, validator & manifest unit tests
         run: python -m unittest discover -s analysis -p "test_*.py" -v
-      - name: Verify expected outputs exist
+      - name: Validate strict JSON outputs and citation metadata
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          def reject_non_standard(token: str) -> None:
+              raise ValueError(f"Non-standard JSON token found: {token}")
+
+          for path_str in ("analysis/survival_stats.json", "analysis/dataset_audit.json", ".zenodo.json"):
+              p = Path(path_str)
+              if not p.exists():
+                  raise FileNotFoundError(f"Missing required JSON file: {p}")
+              obj = json.loads(p.read_text(encoding="utf-8"), parse_constant=reject_non_standard)
+              if not isinstance(obj, dict):
+                  raise AssertionError(f"{p} must parse to a JSON object")
+              print(f"[PASS] Strict JSON check: {p}")
+
+          cff = Path("CITATION.cff").read_text(encoding="utf-8")
+          for key in ("cff-version:", "title:", "authors:", "license:", "version:"):
+              if key not in cff:
+                  raise AssertionError(f"CITATION.cff missing required key {key}")
+          print("[PASS] CITATION.cff required keys present")
+          PY
+      - name: Verify expected analysis outputs exist
         run: |
           test -f analysis/survival_stats.json
           test -f analysis/dataset_audit.json
@@ -50,3 +117,5 @@ jobs:
           test -f analysis/figures/fig4_ablation_and_exits.png
           test -f analysis/figures/fig5_sensitivity.png
           test -f analysis/figures/fig6_scalability.png
+      - name: Verify SHA-256 checksum manifest (no regeneration)
+        run: python analysis/verify_checksums.py --verify
