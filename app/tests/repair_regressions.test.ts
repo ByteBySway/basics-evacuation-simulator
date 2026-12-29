@@ -1,0 +1,372 @@
+import { describe, expect, it } from 'vitest';
+import { BUNDLED_SCENARIOS } from '../src/scenarios/index.ts';
+import {
+  createGridStateFromScenario,
+  exportScenarioFromGrid,
+  validateScenario,
+} from '../src/scenarios/schema.ts';
+import {
+  FloodMassAccounting,
+  MAX_FLOOD_DEPTH,
+  stepFireCA,
+  stepFloodCA,
+  toggleExitAt,
+} from '../src/engine/hazardCA.ts';
+import {
+  NEIGHBORS,
+  groupExitClusters,
+  isCellTraversable,
+  isDiagonalBlockedForAgent,
+  isDiagonalBlockedForHazard,
+} from '../src/engine/geometry.ts';
+import { DynamicRouter } from '../src/engine/dynamicRouter.ts';
+import { stepCrowdAgents } from '../src/engine/pefCrowd.ts';
+import {
+  pairedTTestPValue,
+  runMonteCarloSimulation,
+} from '../src/engine/monteCarlo.ts';
+import { SeededRNG } from '../src/engine/prng.ts';
+import { SimulationInstance } from '../src/engine/simulation.ts';
+import { buildSensorSnapshotJson, summarizeExitLoad } from '../src/engine/exitTelemetry.ts';
+import {
+  Agent,
+  CellType,
+  GRID_HEIGHT,
+  GRID_SIZE,
+  GRID_WIDTH,
+  SimulationParams,
+} from '../src/engine/types.ts';
+
+function baseParams(overrides: Partial<SimulationParams> = {}): SimulationParams {
+  return {
+    agentCount: 60,
+    alpha: 8,
+    beta: 0.5,
+    lambda: 20,
+    mu: 1.5,
+    hCrit: 0.72,
+    rerouteInterval: 5,
+    rainRate: 0,
+    gamma: 0.14,
+    windX: 0,
+    windY: 0,
+    fireSpreadRate: 0.12,
+    ...overrides,
+  };
+}
+
+function blankGrid(fillType: CellType = CellType.FLOOR) {
+  const g = createGridStateFromScenario(BUNDLED_SCENARIOS[0]);
+  g.cellType.fill(fillType);
+  g.hazard.fill(0);
+  g.hazardNext.fill(0);
+  g.inflowSource.fill(0);
+  g.drainageOrFuel.fill(0);
+  g.elevation.fill(0);
+  g.exitOpen.fill(1);
+  g.crowdCount.fill(0);
+  g.localDensity.fill(0);
+  return g;
+}
+
+describe('BASICs repair & hardening regression tests', () => {
+  it('shared NEIGHBORS contains all 8 unique Moore directions including SE (1,1)', () => {
+    expect(NEIGHBORS).toHaveLength(8);
+    const keys = new Set(NEIGHBORS.map((n) => `${n.dx},${n.dy}`));
+    expect(keys.size).toBe(8);
+    for (const dx of [-1, 0, 1]) {
+      for (const dy of [-1, 0, 1]) {
+        if (dx === 0 && dy === 0) continue;
+        expect(keys.has(`${dx},${dy}`)).toBe(true);
+      }
+    }
+    const se = NEIGHBORS.find((n) => n.dx === 1 && n.dy === 1);
+    expect(se).toBeDefined();
+    expect(se?.distance).toBe(Math.SQRT2);
+  });
+
+  it('propagates flood, fire, and routing independently across all 8 directions including SE', () => {
+    const cx = 30;
+    const cy = 20;
+    const router = new DynamicRouter();
+
+    for (const { dx, dy, distance } of NEIGHBORS) {
+      // Flood propagation in each direction independently
+      const fg = blankGrid(CellType.FLOOR);
+      fg.hazard[cy * GRID_WIDTH + cx] = 1.0;
+      stepFloodCA(fg, baseParams({ rainRate: 0, gamma: 0.14 }));
+      expect(fg.hazard[(cy + dy) * GRID_WIDTH + (cx + dx)]).toBeGreaterThan(0);
+
+      // Fire propagation in each direction independently
+      const fireG = blankGrid(CellType.FLOOR);
+      fireG.drainageOrFuel.fill(0.8);
+      fireG.hazard[cy * GRID_WIDTH + cx] = 0.9;
+      stepFireCA(fireG, baseParams({ windX: 0, windY: 0, fireSpreadRate: 0.12 }));
+      expect(fireG.hazard[(cy + dy) * GRID_WIDTH + (cx + dx)]).toBeGreaterThan(0);
+
+      // Routing distance from center to single exit in direction (dx, dy)
+      const rg = blankGrid(CellType.WALL);
+      rg.cellType[cy * GRID_WIDTH + cx] = CellType.FLOOR;
+      rg.cellType[(cy + dy) * GRID_WIDTH + (cx + dx)] = CellType.EXIT;
+      // Open orthogonal corners for diagonal steps so agent rule permits them
+      if (dx !== 0 && dy !== 0) {
+        rg.cellType[cy * GRID_WIDTH + (cx + dx)] = CellType.FLOOR;
+        rg.cellType[(cy + dy) * GRID_WIDTH + cx] = CellType.FLOOR;
+      }
+      const dist = router.computeField(rg, baseParams({ lambda: 0, mu: 0 }));
+      expect(dist[cy * GRID_WIDTH + cx]).toBeCloseTo(distance, 5);
+    }
+  });
+
+  it('distinguishes open corner (0 walls), single pillar corner (1 wall), and sealed crease (2 walls)', () => {
+    const g = blankGrid(CellType.FLOOR);
+    // Open corner: (10,10) -> (11,11)
+    expect(isDiagonalBlockedForAgent(g.cellType, 10, 10, 11, 11)).toBe(false);
+    expect(isDiagonalBlockedForHazard(g.cellType, 10, 10, 11, 11)).toBe(false);
+
+    // Single adjacent wall: (11,10)=WALL -> blocks agent (OR), allows hazard (AND)
+    g.cellType[10 * GRID_WIDTH + 11] = CellType.WALL;
+    expect(isDiagonalBlockedForAgent(g.cellType, 10, 10, 11, 11)).toBe(true);
+    expect(isDiagonalBlockedForHazard(g.cellType, 10, 10, 11, 11)).toBe(false);
+
+    // Two adjacent walls: sealed crease -> blocks both agent and hazard
+    g.cellType[11 * GRID_WIDTH + 10] = CellType.WALL;
+    expect(isDiagonalBlockedForAgent(g.cellType, 10, 10, 11, 11)).toBe(true);
+    expect(isDiagonalBlockedForHazard(g.cellType, 10, 10, 11, 11)).toBe(true);
+  });
+
+  it('excludes closed EXIT/SHELTER cells as intermediate nodes in DynamicRouter and redirects to open exits', () => {
+    const g = blankGrid(CellType.WALL);
+    // Corridor: (10,10) FLOOR -> (11,10) CLOSED EXIT -> (12,10) OPEN EXIT
+    g.cellType[10 * GRID_WIDTH + 10] = CellType.FLOOR;
+    g.cellType[10 * GRID_WIDTH + 11] = CellType.EXIT;
+    g.exitOpen[10 * GRID_WIDTH + 11] = 0; // closed!
+    g.cellType[10 * GRID_WIDTH + 12] = CellType.EXIT;
+    g.exitOpen[10 * GRID_WIDTH + 12] = 1; // open
+
+    expect(isCellTraversable(g.cellType, g.exitOpen, g.hazard, 11, 10, false, true, 0.7)).toBe(false);
+    const router = new DynamicRouter();
+    const dynDist = router.computeField(g, baseParams());
+    expect(dynDist[10 * GRID_WIDTH + 11]).toBe(Infinity);
+    expect(dynDist[10 * GRID_WIDTH + 10]).toBe(Infinity);
+
+    // Static baseline intentionally ignores closed exits
+    const staticDist = router.computeField(g, baseParams(), {
+      ignoreDynamicWeights: true,
+      ignoreClosedAndHazard: true,
+    });
+    expect(staticDist[10 * GRID_WIDTH + 10]).toBeCloseTo(1, 5);
+
+    // Add detour to another open exit at (10,11) -> dynamic routes there cleanly
+    g.cellType[11 * GRID_WIDTH + 10] = CellType.EXIT;
+    g.exitOpen[11 * GRID_WIDTH + 10] = 1;
+    const dynRedirect = router.computeField(g, baseParams());
+    expect(dynRedirect[10 * GRID_WIDTH + 10]).toBeCloseTo(1, 5);
+  });
+
+  it('blocks emergency escape agents from entering closed doors, closed exits, walls, or diagonal corners', () => {
+    const g = blankGrid(CellType.WALL);
+    const ax = 20;
+    const ay = 20;
+    g.cellType[ay * GRID_WIDTH + ax] = CellType.FLOOR;
+    g.hazard[ay * GRID_WIDTH + ax] = 0.9; // lethal >= 0.72
+
+    // Closed exit to East, closed door to West, safe floor diagonally SE blocked by walls on E/S
+    g.cellType[ay * GRID_WIDTH + (ax + 1)] = CellType.EXIT;
+    g.exitOpen[ay * GRID_WIDTH + (ax + 1)] = 0;
+    g.hazard[ay * GRID_WIDTH + (ax + 1)] = 0.0;
+
+    g.cellType[ay * GRID_WIDTH + (ax - 1)] = CellType.DOOR;
+    g.exitOpen[ay * GRID_WIDTH + (ax - 1)] = 0;
+    g.hazard[ay * GRID_WIDTH + (ax - 1)] = 0.0;
+
+    g.cellType[(ay + 1) * GRID_WIDTH + (ax + 1)] = CellType.FLOOR;
+    g.hazard[(ay + 1) * GRID_WIDTH + (ax + 1)] = 0.0;
+
+    const agent: Agent = {
+      id: 0,
+      x: ax,
+      y: ay,
+      prevX: ax,
+      prevY: ay,
+      speed: 1.0,
+      moveBudget: 0,
+      reactionDelay: 0,
+      status: 'active',
+      evacuatedAtTick: null,
+      lastStepTick: 0,
+      congested: false,
+    };
+    g.crowdCount[ay * GRID_WIDTH + ax] = 1;
+    const phi = new Float32Array(GRID_SIZE).fill(0);
+
+    stepCrowdAgents(g, [agent], phi, baseParams(), 'dynamic', 1, new SeededRNG(1), new Int32Array([0]));
+    // Cannot enter closed exit, closed door, or cut diagonally -> stays at (20,20) and becomes trapped (h=0.9 >= 0.84)
+    expect(agent.x).toBe(ax);
+    expect(agent.y).toBe(ay);
+    expect(agent.status).toBe('trapped');
+    expect(g.crowdCount[ay * GRID_WIDTH + ax]).toBe(0);
+    expect(g.crowdCount[ay * GRID_WIDTH + (ax + 1)]).toBe(0);
+    expect(g.crowdCount[ay * GRID_WIDTH + (ax - 1)]).toBe(0);
+
+    // Open an adjacent exit to the North -> escaping agent evacuates cleanly
+    g.cellType[(ay - 1) * GRID_WIDTH + ax] = CellType.EXIT;
+    g.exitOpen[(ay - 1) * GRID_WIDTH + ax] = 1;
+    g.hazard[(ay - 1) * GRID_WIDTH + ax] = 0.0;
+    agent.status = 'active';
+    g.crowdCount[ay * GRID_WIDTH + ax] = 1;
+
+    const res = stepCrowdAgents(g, [agent], phi, baseParams(), 'dynamic', 2, new SeededRNG(1), new Int32Array([0]));
+    expect(res.evacuatedThisTick).toBe(1);
+    expect(agent.status).toBe('evacuated');
+    expect(g.crowdCount[ay * GRID_WIDTH + ax]).toBe(0);
+  });
+
+  it('preserves 1.8 m flood depth through exportScenarioFromGrid -> validateScenario -> createGridStateFromScenario', () => {
+    const floodScenario = structuredClone(BUNDLED_SCENARIOS[1]); // odisha_flood_ward
+    const grid = createGridStateFromScenario(floodScenario);
+    const targetX = 20;
+    const targetY = 20;
+    grid.cellType[targetY * GRID_WIDTH + targetX] = CellType.FLOOR;
+    grid.hazard[targetY * GRID_WIDTH + targetX] = 1.8;
+
+    const exported = exportScenarioFromGrid(floodScenario, grid, floodScenario.defaultParams);
+    const validated = validateScenario(exported);
+    const reloaded = createGridStateFromScenario(validated);
+    expect(reloaded.hazard[targetY * GRID_WIDTH + targetX]).toBeCloseTo(1.8, 3);
+  });
+
+  it('tracks flood depth clipping and drainage in FloodMassAccounting', () => {
+    const g = blankGrid(CellType.FLOOR);
+    g.hazard[20 * GRID_WIDTH + 20] = MAX_FLOOD_DEPTH; // at 2.5 m cap
+    const acc: FloodMassAccounting = {
+      massBefore: 0,
+      massAfter: 0,
+      rainAdded: 0,
+      inflowAdded: 0,
+      drainRemoved: 0,
+      clippedOverCap: 0,
+      clampedBelowZero: 0,
+      outflowCapped: 0,
+    };
+
+    // Rain adds water everywhere -> cell at 2.5 m must record clippedOverCap > 0
+    stepFloodCA(g, baseParams({ rainRate: 0.2, gamma: 0 }), acc);
+    expect(acc.rainAdded).toBeGreaterThan(0);
+    expect(acc.clippedOverCap).toBeGreaterThan(0);
+    expect(acc.massAfter).toBeCloseTo(
+      acc.massBefore + acc.rainAdded + acc.inflowAdded - acc.drainRemoved - acc.clippedOverCap + acc.clampedBelowZero,
+      3
+    );
+
+    // Zero rain/inflow/drain strictly below cap -> exact conservation
+    const g2 = blankGrid(CellType.FLOOR);
+    g2.hazard[20 * GRID_WIDTH + 20] = 1.5;
+    stepFloodCA(g2, baseParams({ rainRate: 0, gamma: 0.14 }), acc);
+    expect(acc.clippedOverCap).toBe(0);
+    expect(acc.clampedBelowZero).toBe(0);
+    expect(Math.abs(acc.massAfter - acc.massBefore)).toBeLessThan(1e-5);
+  });
+
+  it('rejects invalid scenario parameters with explicit field errors and preserves defaults', () => {
+    const makeValid = () => structuredClone(BUNDLED_SCENARIOS[0]);
+
+    const badAgents = makeValid();
+    badAgents.defaultParams.agentCount = 100.5;
+    expect(() => validateScenario(badAgents)).toThrow(/agentCount/);
+
+    const badK = makeValid();
+    badK.defaultParams.rerouteInterval = 0;
+    expect(() => validateScenario(badK)).toThrow(/rerouteInterval/);
+
+    const badLambda = makeValid();
+    badLambda.defaultParams.lambda = -1;
+    expect(() => validateScenario(badLambda)).toThrow(/lambda/);
+
+    const badWind = makeValid();
+    badWind.defaultParams.windX = 1.5;
+    expect(() => validateScenario(badWind)).toThrow(/windX/);
+
+    const badFireH = makeValid();
+    badFireH.initialHazards = [{ x: 10, y: 10, intensity: 1.5 }];
+    expect(() => validateScenario(badFireH)).toThrow(/intensity/);
+
+    const badCoord = makeValid();
+    badCoord.initialHazards = [{ x: 10.2, y: 10, intensity: 0.5 }];
+    expect(() => validateScenario(badCoord)).toThrow(/initialHazards\[0\]\.x/);
+
+    const badFloodH = structuredClone(BUNDLED_SCENARIOS[1]);
+    badFloodH.initialHazards = [{ x: 10, y: 10, intensity: 2.9 }];
+    expect(() => validateScenario(badFloodH)).toThrow(/intensity/);
+
+    const badMaxTicks = makeValid();
+    badMaxTicks.maxTicks = -5;
+    expect(() => validateScenario(badMaxTicks)).toThrow(/maxTicks/);
+
+    const defaultsCheck = makeValid();
+    delete defaultsCheck.maxTicks;
+    const valid = validateScenario(defaultsCheck);
+    expect(valid.maxTicks).toBe(280);
+  });
+
+  it('stops stalled simulations at maxTicks with time_limit status and bounded history', () => {
+    const sc = structuredClone(BUNDLED_SCENARIOS[0]);
+    sc.maxTicks = 15;
+    const sim = new SimulationInstance(sc, 'dynamic', 2026);
+    // Lock all exits by toggling every open exit cluster
+    for (let y = 0; y < GRID_HEIGHT; y++) {
+      for (let x = 0; x < GRID_WIDTH; x++) {
+        const idx = y * GRID_WIDTH + x;
+        if (
+          (sim.grid.cellType[idx] === CellType.EXIT || sim.grid.cellType[idx] === CellType.SHELTER) &&
+          sim.grid.exitOpen[idx] === 1
+        ) {
+          toggleExitAt(sim.grid, x, y);
+        }
+      }
+    }
+
+    while (!sim.isStopped) {
+      sim.step();
+    }
+    expect(sim.tick).toBe(15);
+    expect(sim.isTimeLimitReached).toBe(true);
+    expect(sim.completionStatus).toBe('time_limit');
+    expect(sim.lastTelemetry.activeCount).toBeGreaterThan(0);
+    expect(sim.evacuatedCount + sim.trappedCount + sim.lastTelemetry.activeCount).toBe(sim.agents.length);
+    expect(sim.curveHistory.length).toBeLessThanOrEqual(sc.maxTicks + 1);
+  });
+
+  it('reports completed vs incomplete Monte Carlo trials and guards pairedTTestPValue', () => {
+    expect(pairedTTestPValue([1, 2], [1])).toBe(1);
+    expect(pairedTTestPValue([Number.NaN, 1], [1, 1])).toBe(1);
+    expect(pairedTTestPValue([Number.NaN, 1, 2], [1, 1, 1])).toBeCloseTo(0.5, 5);
+
+    const mc = runMonteCarloSimulation(BUNDLED_SCENARIOS[0], {
+      trialsCount: 3,
+      baseSeed: 101,
+      maxTicks: 40, // short cap forces incomplete trials
+    });
+    expect(mc.dynamicSummary.maxTicks).toBe(40);
+    expect(mc.dynamicSummary.completed95Count + mc.dynamicSummary.incomplete95Count).toBe(3);
+    expect(mc.dynamicSummary.incomplete95Count).toBe(3);
+    expect(mc.dynamicSummary.meanT95CompletedOnly).toBeNull();
+  });
+
+  it('groups diagonally adjacent exit cells (including SE 1,1) into one cluster and emits hazardUnits', () => {
+    const g = blankGrid(CellType.FLOOR);
+    g.cellType[10 * GRID_WIDTH + 10] = CellType.EXIT;
+    g.cellType[11 * GRID_WIDTH + 11] = CellType.EXIT; // SE (1,1) diagonal neighbor!
+    const { clusters } = groupExitClusters(g.cellType);
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0]).toHaveLength(2);
+
+    const sim = new SimulationInstance(BUNDLED_SCENARIOS[1], 'dynamic', 42);
+    const zones = summarizeExitLoad(sim);
+    expect(zones.length).toBeGreaterThanOrEqual(2);
+    const snap = JSON.parse(buildSensorSnapshotJson(sim));
+    expect(snap.hazardUnits).toBe('meters');
+    expect(snap.maxTicks).toBe(sim.maxTicks);
+    expect(snap.completionStatus).toBe(sim.completionStatus);
+  });
+});

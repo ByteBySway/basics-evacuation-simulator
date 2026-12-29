@@ -23,18 +23,26 @@ The simulation core (`app/src/engine/`) runs deterministically on a `60x40` latt
 
 ### Per-Tick Simulation Sequence (`simulation.ts`)
 
-Each discrete tick executes three ordered computational steps:
+Each discrete tick executes three ordered computational steps, sharing one canonical 8-direction `NEIGHBORS` table, bounds checker, traversability function, diagonal corner rules, and exit-group clustering in [`app/src/engine/geometry.ts`](app/src/engine/geometry.ts):
 
-1. **Hazard Cellular-Automata Update (`hazardCA.ts`)** - advances persistent directional indoor fire/smoke spread (wind + slope + fuel) or pairwise mass-conserving elevation-driven flood runoff (capped at `2.5 m`).
-2. **Periodically Scheduled Dynamic Routing Recomputation (`dynamicRouter.ts`)** - when `routingMode === 'dynamic'` and either `tick % rerouteInterval === 0` (default `k = 4` or `5`) or a live hazard/exit edit sets `dirtyRoute`, recomputes the exit-distance field using **periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing** on a preallocated typed-array binary min-heap (`w(v->u, t) = delta_vu + lambda * h_u(t) + mu * rho_u(t)`). Routing relies strictly on the current hazard and crowd-density snapshot; it does **not** predict future hazard trajectories.
-3. **Composite Potential-Field Calculation & Crowd Movement (`pefCrowd.ts`)** - combines the active exit field with local hazard/crowd repulsion (`alpha`, `beta`), 3x3 fixed-kernel smoothed density (`A = 2.25 m^2`), and continuous `moveBudget` tracking for `sqrt(2)` diagonal-step isotropy across eight directions.
+1. **Hazard Cellular-Automata Update (`hazardCA.ts`)** - advances either persistent directional indoor fire/smoke spread (`h in [0, 1]` dimensionless intensity; wind + slope + fuel) or discrete hydraulic-head flood runoff (`h in [0, 2.5 m]` depth; uniform rain + cell inflow - drainage).
+   - **Diagonal wall rule for hazards (`AND`):** `isDiagonalBlockedForHazard` blocks diagonal flood/fire transfer only when *both* orthogonal corners are walls (sealed crease), allowing fluid/smoke to wrap around a single protruding pillar corner.
+   - **Flood water accounting:** Under `rainRate = 0`, `inflowSource = 0`, `drainage = 0`, and depths strictly within `[0, 2.5 m]`, symmetric pairwise exchange conserves total depth up to floating-point rounding. Depths exceeding `MAX_FLOOD_DEPTH = 2.5 m` or dropping below `0` are clamped and tracked via the optional `FloodMassAccounting` record (`clippedOverCap`, `clampedBelowZero`, `rainAdded`, `inflowAdded`, `drainRemoved`).
+2. **Periodically Scheduled Dynamic Routing Recomputation (`dynamicRouter.ts`)** - when `routingMode === 'dynamic'` and either `tick % rerouteInterval === 0` (default `k = 4` or `5`) or a live hazard/exit edit sets `dirtyRoute`, recomputes the exit-distance field using **periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing** on a preallocated typed-array binary min-heap (`w(v->u, t) = delta_vu + lambda * h_u(t) + mu * rho_u(t)`). Closed doors, **closed exits/shelters**, walls, and cells with `h >= hCrit` are excluded via `isCellTraversable`. Routing uses current hazard and crowd-density snapshots and does **not** predict future hazard trajectories.
+   - **Static baseline assumptions:** Computed once at `t = 0` with `ignoreDynamicWeights: true` and `ignoreClosedAndHazard: true` (ignoring `lambda`, `mu`, critical hazard thresholds, closed doors, and closed exits/shelters).
+3. **Composite Potential-Field Calculation & Crowd Movement (`pefCrowd.ts`)** - combines the active exit field with local hazard/crowd repulsion (`alpha`, `beta`), 3x3 fixed-kernel smoothed density (`A = 2.25 m^2`, including near walls and borders), and continuous `moveBudget` tracking for `sqrt(2)` diagonal-step isotropy across all eight Moore directions.
+   - **Diagonal wall rule for agents (`OR`):** `isDiagonalBlockedForAgent` blocks diagonal movement (and dynamic routing) whenever *either* orthogonal corner is a wall, preventing corner clipping.
+   - **Emergency escape restrictions:** When overtaken (`h >= hCrit`), agents still respect walls, closed doors, closed exits/shelters, diagonal corner restrictions, and occupied non-exit cells.
+   - **Termination:** `SimulationInstance` halts cleanly when all agents are resolved (`evacuated` / `trapped`) or when `tick >= maxTicks` (`time_limit`, leaving unresolved agents counted as `active`).
 
 ### Separate Research & Utility Modules
 
 Outside the per-tick simulation loop, the repository includes two standalone modules:
 
-- **Monte Carlo Experiment Runner (`app/src/engine/monteCarlo.ts`, `app/scripts/`)** - executes paired-seed trials headlessly or via Web Workers and exports CSV telemetry for benchmarking, ablation, and sensitivity analysis.
+- **Monte Carlo Experiment Runner (`app/src/engine/monteCarlo.ts`, `app/scripts/`)** - executes paired-seed trials headlessly or via Web Workers, reporting completed vs. incomplete counts, observation limits (`maxTicks`), capped/restricted means (`RMST`), and completed-only means (`meanT95CompletedOnly`, `meanT100CompletedOnly`).
 - **Offline CV Floorplan Scanner (`app/src/scenarios/imageMapImporter.ts`)** - provides a `360x240 -> 60x40` Bradley-Roth integral-image + Sobel + HSV + BFS floorplan importer for converting raster drawings into simulation layouts.
+- **Scenario Validation (`app/src/scenarios/schema.ts`)** - preserves full flood depths `[0, 2.5 m]` on export/import round-trips and validates integer counts, nonnegative Dijkstra weights, hazard bounds by mode, coordinate bounds, optional `inflowEdges`/`ignitionZones`/`maxTicks`, and layout reachability.
+- **Documentation Asset Audit (`docs-site/ASSETS_INVENTORY.md`)** - records that `docs-site/index.html` references 14 files in `fonts/` and `images/`, while `docs-site/assets/` holds 1,594 unreferenced kit files (32.94 MB) preserved pending owner licensing review.
 
 ### Performance-Claim Scope
 
