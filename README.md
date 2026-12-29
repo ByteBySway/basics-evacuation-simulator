@@ -46,3 +46,33 @@ To run the Monte Carlo benchmark script:
 cd app
 npm run benchmark
 ```
+
+## Research Data and Reproducibility
+
+BASICs provides its simulation engine, experimental datasets, and statistical analysis scripts to support independent verification and reproducibility.
+
+### Experimental datasets
+
+- `app/benchmark_results.csv` — 600 reference simulation runs.
+- `data/ablation_5mode.csv` — five-mode component ablation.
+- `data/sweep_reroute_k.csv` — reroute interval sensitivity.
+- `data/sweep_crowd_N.csv` — occupant scalability experiments.
+- `data/sweep_lambda_mu.csv` — routing parameter sensitivity.
+- `data/val_holdout_seeds.csv` — held-out random-seed robustness evaluation.
+
+### Statistical analysis
+
+The `analysis/` directory contains the scripts used to reproduce survival analysis, paired statistical comparisons, tables, and figures:
+
+- `analysis/survival_analysis.py` — computes RMST95, RMST100, Kaplan–Meier medians with Greenwood 95% CIs, paired bootstrap 95% CIs, exact McNemar tests, exact sign tests, Wilcoxon signed-rank tests, seed-stratified Mantel–Haenszel tests, TOST equivalence, Holm–Bonferroni corrections, and Tables IV & V (`analysis/table_iv.csv`, `analysis/table_v.csv`, `analysis/survival_stats.json`).
+- `analysis/generate_figures.py` — reproduces Figures 3–6 in `analysis/figures/`.
+- `analysis/requirements.txt` — pinned Python dependencies (`numpy`, `pandas`, `scipy`, `matplotlib`).
+
+### Reproducibility
+
+See [`supplementary/REPRODUCTION_GUIDE.md`](supplementary/REPRODUCTION_GUIDE.md) for installation, execution instructions, random-seed definitions, dataset descriptions, and expected outputs.
+
+The reported 4,200 CSV executions comprise 3,425 unique seed-parameter configurations and 775 repeated cross-table executions. These are execution records, not 4,200 independent observations.
+
+All benchmark evacuation layouts and computer-vision test cases are synthetic. Results demonstrate comparative algorithmic performance under the specified simulation assumptions.
+
