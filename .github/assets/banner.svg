@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" role="img" aria-label="BASICs — Bi-Layer Automata and Shortest-Path Intelligent Crowd Simulator">
+  <defs>
+    <!-- Deep obsidian background matching README #161b22 badges -->
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1017"/>
+      <stop offset="55%" stop-color="#111824"/>
+      <stop offset="100%" stop-color="#0d131d"/>
+    </linearGradient>
+
+    <!-- Smooth radial brass ambient glow behind wordmark (no hard edge) -->
+    <radialGradient id="wordmarkGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#c9a66b" stop-opacity="0.09"/>
+      <stop offset="55%" stop-color="#c9a66b" stop-opacity="0.025"/>
+      <stop offset="100%" stop-color="#c9a66b" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle top brass hairline accent -->
+    <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c9a66b" stop-opacity="0"/>
+      <stop offset="16%" stop-color="#c9a66b" stop-opacity="0.8"/>
+      <stop offset="55%" stop-color="#c9a66b" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#c9a66b" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Soft ambient fire hazard contour -->
+    <radialGradient id="fireAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e06c4f" stop-opacity="0.38"/>
+      <stop offset="48%" stop-color="#c95b45" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#c95b45" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Soft ambient flood hazard contour -->
+    <radialGradient id="floodAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#0ea5e9" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle exit glow -->
+    <radialGradient id="exitGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Horizontal fade mask so the lattice dissolves smoothly into the left canvas -->
+    <linearGradient id="gridFade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="blueprintMask">
+      <rect x="490" y="0" width="790" height="340" fill="url(#gridFade)"/>
+    </mask>
+
+    <!-- Path gradients -->
+    <linearGradient id="routeMain" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c9a66b" stop-opacity="0.28"/>
+      <stop offset="40%" stop-color="#c9a66b" stop-opacity="0.94"/>
+      <stop offset="100%" stop-color="#eed5a2" stop-opacity="1"/>
+    </linearGradient>
+
+    <linearGradient id="routeSec" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c9a66b" stop-opacity="0.24"/>
+      <stop offset="48%" stop-color="#c9a66b" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#86efac" stop-opacity="0.92"/>
+    </linearGradient>
+
+    <!-- 24px orthographic lattice pattern -->
+    <pattern id="lattice" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#223044" stroke-width="0.75"/>
+    </pattern>
+
+    <!-- Major lattice grid + intersection dots -->
+    <pattern id="latticeMajor" width="96" height="96" patternUnits="userSpaceOnUse">
+      <path d="M 96 0 L 0 0 0 96" fill="none" stroke="#2d3f59" stroke-width="1"/>
+      <circle cx="0" cy="0" r="1.15" fill="#465c7a" opacity="0.78"/>
+    </pattern>
+
+    <clipPath id="cardClip">
+      <rect x="0.5" y="0.5" width="1279" height="339" rx="16"/>
+    </clipPath>
+
+    <!-- Minimal crisp arrowheads -->
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#eed5a2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowMint" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#86efac" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Base card fill -->
+    <rect width="1280" height="340" fill="url(#bg)"/>
+
+    <!-- Smooth radial glow behind wordmark (no visible edge) -->
+    <ellipse cx="230" cy="145" rx="380" ry="220" fill="url(#wordmarkGlow)"/>
+
+    <!-- Right-side architectural floorplan blueprint -->
+    <g mask="url(#blueprintMask)">
+      <!-- Fine + major lattice -->
+      <rect x="490" y="0" width="790" height="340" fill="url(#lattice)" opacity="0.76"/>
+      <rect x="490" y="0" width="790" height="340" fill="url(#latticeMajor)" opacity="0.68"/>
+
+      <!-- Bi-layer hazard contours: Fire (upper-mid room) & Flood (lower-left room) -->
+      <circle cx="916" cy="100" r="102" fill="url(#fireAura)"/>
+      <circle cx="916" cy="100" r="38" fill="none" stroke="#e06c4f" stroke-width="0.95" stroke-dasharray="3 4" opacity="0.52"/>
+      <circle cx="916" cy="100" r="64" fill="none" stroke="#e06c4f" stroke-width="0.7" stroke-dasharray="2 6" opacity="0.28"/>
+
+      <circle cx="736" cy="236" r="98" fill="url(#floodAura)"/>
+      <circle cx="736" cy="236" r="38" fill="none" stroke="#38bdf8" stroke-width="0.95" stroke-dasharray="3 4" opacity="0.5"/>
+      <circle cx="736" cy="236" r="62" fill="none" stroke="#38bdf8" stroke-width="0.7" stroke-dasharray="2 6" opacity="0.25"/>
+
+      <!-- Perimeter walls with open doorways at left entry, E1 (right), and E2 (bottom-right) -->
+      <g stroke="#647892" stroke-width="2.4" stroke-linecap="square" fill="none">
+        <!-- Top wall -->
+        <line x1="656" y1="44" x2="1208" y2="44"/>
+        <!-- Left wall with subtle entry opening y=110..154 -->
+        <line x1="656" y1="44" x2="656" y2="110"/>
+        <line x1="656" y1="154" x2="656" y2="280"/>
+        <!-- Bottom wall with E2 doorway gap at x=1046..1096 -->
+        <line x1="656" y1="280" x2="1046" y2="280"/>
+        <line x1="1096" y1="280" x2="1208" y2="280"/>
+        <!-- Right wall with E1 doorway gap at y=132..182 -->
+        <line x1="1208" y1="44" x2="1208" y2="132"/>
+        <line x1="1208" y1="182" x2="1208" y2="280"/>
+      </g>
+
+      <!-- Interior architectural partitions with clean doorway openings (paths never clip walls) -->
+      <g stroke="#4e637f" stroke-width="2" stroke-linecap="square" fill="none">
+        <!-- Left vertical partition (doorway gap y=154..206) -->
+        <line x1="812" y1="44" x2="812" y2="154"/>
+        <line x1="812" y1="206" x2="812" y2="280"/>
+        <!-- Upper horizontal partition below FIRE room (doorway gap x=964..1016) -->
+        <line x1="812" y1="154" x2="964" y2="154"/>
+        <line x1="1016" y1="154" x2="1116" y2="154"/>
+        <!-- Upper-right vertical partition -->
+        <line x1="1040" y1="44" x2="1040" y2="100"/>
+      </g>
+
+      <!-- Blocked static route attempting to enter the FIRE zone -->
+      <path d="M 692 100 L 876 100" fill="none" stroke="#e06c4f" stroke-width="1.35" stroke-dasharray="4 5" opacity="0.58"/>
+      <g transform="translate(882,100)" stroke="#e06c4f" stroke-width="1.5" stroke-linecap="round" opacity="0.8">
+        <line x1="-4" y1="-4" x2="4" y2="4"/>
+        <line x1="4" y1="-4" x2="-4" y2="4"/>
+      </g>
+
+      <!-- Dynamic shortest-path streamline 1: through left doorway (y=180) -> corridor below fire wall -> E1 (1208,157) -->
+      <path d="M 678 138 C 716 140, 742 180, 812 180 C 890 180, 966 206, 1054 196 C 1114 190, 1138 158, 1192 157"
+            fill="none" stroke="url(#routeMain)" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrowGold)"/>
+
+      <!-- Dynamic shortest-path streamline 2: branching after left doorway around flood -> E2 (1071,280) -->
+      <path d="M 812 180 C 864 186, 896 226, 946 244 C 992 260, 1044 236, 1071 268"
+            fill="none" stroke="url(#routeSec)" stroke-width="1.75" stroke-linecap="round" marker-end="url(#arrowMint)"/>
+
+      <!-- Subtle secondary upper-right room route -> doorway gap -> E1 -->
+      <path d="M 1068 78 C 1122 86, 1144 134, 1180 148"
+            fill="none" stroke="#c9a66b" stroke-width="1.2" stroke-linecap="round" opacity="0.46"/>
+
+      <!-- Crisp agent dots placed accurately ON the active streamlines -->
+      <g>
+        <!-- On streamline 1 -->
+        <circle cx="716" cy="148" r="2.2" fill="#e6edf3" opacity="0.72"/>
+        <circle cx="766" cy="174" r="2.2" fill="#e6edf3" opacity="0.82"/>
+        <circle cx="812" cy="180" r="2.5" fill="#c9a66b" opacity="0.96"/>
+        <circle cx="876" cy="185" r="2.2" fill="#e6edf3" opacity="0.86"/>
+        <circle cx="944" cy="195" r="2.4" fill="#c9a66b" opacity="0.94"/>
+        <circle cx="1020" cy="198" r="2.2" fill="#e6edf3" opacity="0.9"/>
+        <circle cx="1096" cy="184" r="2.4" fill="#eed5a2" opacity="0.96"/>
+        <circle cx="1146" cy="166" r="2.2" fill="#f0f6fc" opacity="0.95"/>
+
+        <!-- On streamline 2 -->
+        <circle cx="888" cy="212" r="2" fill="#cbd5e1" opacity="0.72"/>
+        <circle cx="946" cy="244" r="2.2" fill="#c9a66b" opacity="0.86"/>
+        <circle cx="1010" cy="248" r="2" fill="#cbd5e1" opacity="0.8"/>
+        <circle cx="1052" cy="250" r="2.2" fill="#86efac" opacity="0.88"/>
+      </g>
+
+      <!-- Exit marker E1 (right wall) -->
+      <g transform="translate(1208, 157)">
+        <circle r="19" fill="url(#exitGlow)"/>
+        <circle r="7" fill="#0d131d" stroke="#22c55e" stroke-width="1.65"/>
+        <circle r="2.6" fill="#4ade80"/>
+        <text x="15" y="3.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8" fill="#4ade80">E1</text>
+      </g>
+
+      <!-- Exit marker E2 (bottom-right wall, label cleanly centered below wall) -->
+      <g transform="translate(1071, 280)">
+        <circle r="17" fill="url(#exitGlow)"/>
+        <circle r="6.5" fill="#0d131d" stroke="#22c55e" stroke-width="1.6"/>
+        <circle r="2.4" fill="#4ade80"/>
+        <text x="0" y="21" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.8" fill="#4ade80">E2</text>
+      </g>
+
+      <!-- Subtle micro-labels on hazard zones -->
+      <text x="916" y="79" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="500" letter-spacing="1.8" fill="#eba08b" opacity="0.88">FIRE</text>
+      <text x="736" y="240" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="500" letter-spacing="1.8" fill="#7cd4fa" opacity="0.88">FLOOD</text>
+    </g>
+
+    <!-- Left-side crisp minimalist typography -->
+    <g transform="translate(76, 0)">
+      <!-- Eyebrow with brass diamond -->
+      <polygon points="0,78 4.5,73.5 9,78 4.5,82.5" fill="#c9a66b"/>
+      <text x="20" y="81.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="500" letter-spacing="2.4" fill="#c9a66b">
+        OFFLINE EVACUATION RESEARCH ENGINE
+      </text>
+
+      <!-- Wordmark -->
+      <text x="-3" y="162" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-2.4" fill="#f0f6fc">
+        BASIC<tspan fill="#c9a66b">s</tspan>
+      </text>
+
+      <!-- Thin brass rule -->
+      <line x1="0" y1="184" x2="62" y2="184" stroke="#c9a66b" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- Subtitle -->
+      <text x="0" y="218" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="400" letter-spacing="-0.1" fill="#9aa6b4">
+        Bi-Layer Automata &amp; Shortest-Path
+      </text>
+      <text x="0" y="244" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="400" letter-spacing="-0.1" fill="#9aa6b4">
+        Intelligent Crowd Simulator
+      </text>
+
+      <!-- Single-text metadata line with inline brass dots (perfectly spaced on every OS/font) -->
+      <text x="0" y="294" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" letter-spacing="1.2" fill="#7c8a9b">
+        FIRE &amp; FLOOD CA<tspan fill="#c9a66b">  ·  </tspan>DYNAMIC DIJKSTRA<tspan fill="#c9a66b">  ·  </tspan>PEF CROWD<tspan fill="#c9a66b">  ·  </tspan>ZERO BACKEND
+      </text>
+    </g>
+
+    <!-- Bottom-right micro lattice scale note -->
+    <text x="1208" y="318" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" letter-spacing="1.2" fill="#768699">
+      60×40 LATTICE  ·  Δx = 0.5 m  ·  Δt = 0.5 s
+    </text>
+
+    <!-- Subtle top brass edge highlight -->
+    <rect x="0" y="0" width="1280" height="1.5" fill="url(#topAccent)"/>
+
+    <!-- Clean rounded hairline border -->
+    <rect x="0.5" y="0.5" width="1279" height="339" rx="16" fill="none" stroke="#283241" stroke-width="1"/>
+  </g>
+</svg>

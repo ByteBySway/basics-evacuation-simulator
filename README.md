@@ -1,12 +1,18 @@
-# BASICs - Bi-Layer Automata & Shortest-Path Intelligent Crowd Simulator
+<p align="center">
+  <img src=".github/assets/banner.svg" alt="BASICs - Bi-Layer Automata & Shortest-Path Intelligent Crowd Simulator" width="100%" />
+</p>
 
-[![CI](https://github.com/Suryansh7174/basics-evacuation-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/Suryansh7174/basics-evacuation-simulator/actions/workflows/ci.yml)
-![TypeScript](https://img.shields.io/badge/TypeScript_5.7-161b22?style=flat-square&logo=typescript&logoColor=c9a66b)
-![React](https://img.shields.io/badge/React_19-161b22?style=flat-square&logo=react&logoColor=c9a66b)
-![Vite](https://img.shields.io/badge/Vite_6-161b22?style=flat-square&logo=vite&logoColor=c9a66b)
-![Vitest](https://img.shields.io/badge/Tests_27_Passing-161b22?style=flat-square&logo=vitest&logoColor=c9a66b)
+<p align="center">
+  <a href="https://github.com/Suryansh7174/basics-evacuation-simulator/actions/workflows/ci.yml"><img src="https://github.com/Suryansh7174/basics-evacuation-simulator/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/TypeScript_5.7-161b22?style=flat-square&logo=typescript&logoColor=c9a66b" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/React_19-161b22?style=flat-square&logo=react&logoColor=c9a66b" alt="React" />
+  <img src="https://img.shields.io/badge/Vite_6-161b22?style=flat-square&logo=vite&logoColor=c9a66b" alt="Vite" />
+  <img src="https://img.shields.io/badge/Tests_27_Passing-161b22?style=flat-square&logo=vitest&logoColor=c9a66b" alt="Vitest" />
+</p>
 
-An offline-first, zero-backend evacuation simulation engine, companion interactive guide, and reproducible benchmark suite built with **Vite, React, TypeScript, HTML5 Canvas, and Web Workers**.
+<p align="center">
+  An offline-first, zero-backend evacuation simulation engine, companion interactive guide, and reproducible benchmark suite built with <strong>Vite, React, TypeScript, HTML5 Canvas, and Web Workers</strong>.
+</p>
 
 ## Live Deployments
 
