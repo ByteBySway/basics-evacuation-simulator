@@ -52,7 +52,7 @@ npm test
 npm run build
 npx tsx scripts/run_synthetic_verification.ts
 ```
-Expected: `16/16` Vitest unit tests pass, single-file production bundle builds cleanly (`dist/index.html`), and regenerated `data/val_cv_synthetic.csv` and `data/val_flood_ca_200ticks.csv` match committed artifacts byte-for-byte (LF-normalized).
+Expected: `27/27` Vitest unit and regression tests pass, single-file production bundle builds cleanly (`dist/index.html`), and regenerated `data/val_cv_synthetic.csv` and `data/val_flood_ca_200ticks.csv` match committed artifacts byte-for-byte (LF-normalized).
 
 ### Step 2: Regenerate All 4,200 Simulation Records (Optional - CSVs Already Included)
 ```bash

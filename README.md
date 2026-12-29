@@ -4,7 +4,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript_5.7-161b22?style=flat-square&logo=typescript&logoColor=c9a66b)
 ![React](https://img.shields.io/badge/React_19-161b22?style=flat-square&logo=react&logoColor=c9a66b)
 ![Vite](https://img.shields.io/badge/Vite_6-161b22?style=flat-square&logo=vite&logoColor=c9a66b)
-![Vitest](https://img.shields.io/badge/Tests_16_Passing-161b22?style=flat-square&logo=vitest&logoColor=c9a66b)
+![Vitest](https://img.shields.io/badge/Tests_27_Passing-161b22?style=flat-square&logo=vitest&logoColor=c9a66b)
 
 An offline-first, zero-backend evacuation simulation engine, companion interactive guide, and reproducible benchmark suite built with **Vite, React, TypeScript, HTML5 Canvas, and Web Workers**.
 
@@ -57,10 +57,10 @@ These timings are **hardware-dependent headless engine averages** excluding Canv
 
 | Directory | Description |
 | :--- | :--- |
-| `app/` | Vite + React + TypeScript simulation engine, 16-test Vitest suite, benchmark & synthetic verification scripts, and `benchmark_results.csv` (600 runs). |
+| `app/` | Vite + React + TypeScript simulation engine, 27-test Vitest suite (`16` engine + `11` regression), benchmark & synthetic verification scripts, and `benchmark_results.csv` (600 runs). |
 | `data/` | Supplementary Monte Carlo CSVs (`ablation_5mode.csv`, `sweep_reroute_k.csv`, `sweep_crowd_N.csv`, `sweep_lambda_mu.csv`, `val_holdout_seeds.csv`), synthetic verification CSVs (`val_flood_ca_200ticks.csv`, `val_cv_synthetic.csv`), and `CHECKSUMS.sha256`. |
 | `analysis/` | Python statistical analysis (`survival_analysis.py`), figure generator (`generate_figures.py`), dataset validator (`validate_datasets.py`), strict manifest verifier (`verify_checksums.py`), deterministic reproduction comparator (`compare_reproduction.py`), unit/regression tests (`test_statistics.py`), pinned `requirements.txt`, `survival_stats.json`, `dataset_audit.json`, Tables IV-V CSVs, and Figures 3-6. |
-| `supplementary/` | `REPRODUCTION_GUIDE.md`, `DATA_DICTIONARY.md`, `ENVIRONMENT.md`, and `AUDIT_REPORT.md`. |
+| `supplementary/` | `REPRODUCTION_GUIDE.md`, `DATA_DICTIONARY.md`, `ENVIRONMENT.md`, `AUDIT_REPORT.md`, and verified clean-clone reproduction record `full_reproduction_audit_8433e82.json`. |
 | `docs-site/` | Static interactive documentation site deployed at `basics-escape.vercel.app`. |
 | `video/` | HyperFrames 90-second product demo, editable GSAP/HTML scene compositions, narration script, and synchronized `.srt` subtitles. |
 | `.github/workflows/` | Automated CI (`ci.yml`) and manually triggered clean-clone full reproduction (`full-reproduction.yml`). |
@@ -114,7 +114,7 @@ python analysis/verify_checksums.py --verify
 ```
 
 - **Automated CI (`.github/workflows/ci.yml`)** runs `build-and-test` (including deterministic synthetic CV/Flood CSV verification) and `python-reproducibility` (dataset validation, survival analysis, figure regeneration, unit tests, strict JSON/metadata checks, and `verify_checksums.py --verify`).
-- **Full Clean-Clone Reproduction (`.github/workflows/full-reproduction.yml`)** is a manually triggered (`workflow_dispatch`) workflow that regenerates all 4,200 simulation rows plus both synthetic verification CSVs, compares deterministic fields separately from host-dependent `mean_stage*_ms` timings, runs the full Python suite, and uploads a machine-readable `full-reproduction-audit` JSON artifact.
+- **Full Clean-Clone Reproduction (`.github/workflows/full-reproduction.yml`)** is a manually triggered (`workflow_dispatch`) workflow that regenerates all 4,200 simulation rows plus both synthetic verification CSVs, compares deterministic fields separately from host-dependent `mean_stage*_ms` timings, runs the full Python suite, and uploads a machine-readable `full-reproduction-audit` JSON artifact. **Verified on commit `8433e82`** (GitHub Actions run [`52529854504`](https://github.com/ByteBySway/basics-evacuation-simulator/actions/runs/52529854504)): `all_deterministic_fields_matched: true` across all 4,230 rows ([`supplementary/full_reproduction_audit_8433e82.json`](supplementary/full_reproduction_audit_8433e82.json)).
 
 See [`supplementary/REPRODUCTION_GUIDE.md`](supplementary/REPRODUCTION_GUIDE.md), [`supplementary/DATA_DICTIONARY.md`](supplementary/DATA_DICTIONARY.md), [`supplementary/ENVIRONMENT.md`](supplementary/ENVIRONMENT.md), and [`supplementary/AUDIT_REPORT.md`](supplementary/AUDIT_REPORT.md) for full details.
 

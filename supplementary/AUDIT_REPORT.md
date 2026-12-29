@@ -59,13 +59,14 @@ Measured from the committed `app/benchmark_results.csv` (headless Node.js execut
 Dynamic per-scenario sum means: `kv_school_campus = 0.4358 ms`, `odisha_flood_ward = 0.3430 ms`, `crowd_hall = 0.4158 ms`. Because wall-clock timing is hardware-dependent (and excludes browser rendering/IPC), the unqualified `"Sub-Millisecond"` label was removed from the `CITATION.cff` and `.zenodo.json` titles and replaced with this scoped description.
 
 ## 6. Software, Statistical & Checksum Verification
-- **TypeScript tests**: `16/16` Vitest unit tests (`app/tests/engine.test.ts`).
+- **TypeScript tests**: `27/27` Vitest unit and regression tests (`16` in `app/tests/engine.test.ts` + `11` in `app/tests/repair_regressions.test.ts`).
 - **Production build**: `tsc --noEmit && vite build` succeeds cleanly.
 - **Synthetic CV/Flood regeneration**: Verified byte-for-byte deterministic (LF-normalized) in CI (`build-and-test`).
+- **Full clean-clone reproduction**: Verified via GitHub Actions `full-reproduction.yml` (run [`52529854504`](https://github.com/ByteBySway/basics-evacuation-simulator/actions/runs/52529854504) on commit `8433e828a6641cb7a6e66f3ff8b45143700d8d04`, Ubuntu x86_64, Node `v22.24.0`, Python `3.13.18`): **all 4,200 simulation rows + 30 synthetic verification rows** regenerated with `all_deterministic_fields_matched: true` (machine-readable record saved at `supplementary/full_reproduction_audit_8433e82.json`). Host-dependent `mean_stage*_ms` timings varied as expected (e.g., `benchmark_results.csv` overall mean `0.086 + 0.096 + 0.028 = 0.210 ms/tick` on the runner vs. `0.191 + 0.150 + 0.032 = 0.373 ms/tick` baseline).
 - **Python tests**: `18/18` unit, validator, synthetic-check, manifest-integrity, and table-to-JSON consistency tests (`analysis/test_statistics.py`).
 - **Checksums**: `16/16` tracked artifacts strictly verified via `python analysis/verify_checksums.py --verify` (complete manifest coverage, zero duplicates, zero unexpected paths, LF-normalized text hashing; never auto-regenerated in CI).
 
 ## 7. Remaining Manual Release Actions
-1. **Zenodo archival DOI**: Connect the repository to Zenodo and archive the chosen release tag to mint a permanent DOI, then add it to `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
+1. **Zenodo archival DOI**: Connect the repository to Zenodo and archive the chosen release tag (e.g., `v1.2.0` at merged `main`) to mint a permanent DOI, then add it to `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
 2. **Dataset licensing confirmation**: Confirm with all authors whether MIT (currently declared in `.zenodo.json`) or a dedicated data license (e.g., CC-BY-4.0) is intended for the research datasets.
 3. **Author surname spelling check**: Confirm spelling consistency between repository metadata (`Suryansh Kabisatpathy`) and the manuscript (`Suryansh Kabisathpathy`).

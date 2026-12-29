@@ -429,15 +429,15 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
 
         {activeTab === 'math' && (
           <>
-            <section className="panel-block" aria-label="Stage 1-4 Equations and Latency">
+            <section className="panel-block" aria-label="Simulation Equations and Latency">
               <h2 className="panel-heading">
-                <span>Stage 1-4 Live Equations</span>
+                <span>Live Equations &amp; Latency</span>
                 <span className="tabular">{dynamicTelemetry.totalTickMs.toFixed(2)} ms/tick</span>
               </h2>
 
               <div className="eq-box">
                 <div>
-                  <strong>Stage 1 ({scenario.hazardMode === 'flood' ? 'Flood CA' : 'Fire CA'}):</strong>{' '}
+                  <strong>Hazard CA ({scenario.hazardMode === 'flood' ? 'Flood' : 'Fire'}):</strong>{' '}
                   {dynamicTelemetry.stage1Ms.toFixed(3)} ms
                 </div>
                 {scenario.hazardMode === 'flood' ? (
@@ -456,7 +456,7 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
 
               <div className="eq-box">
                 <div>
-                  <strong>Stage 2 (Composite PEF):</strong> {dynamicTelemetry.stage2Ms.toFixed(3)} ms
+                  <strong>Composite PEF:</strong> {dynamicTelemetry.stage2Ms.toFixed(3)} ms
                 </div>
                 <div>
                   Phi = Phi_exit + {params.alpha.toFixed(1)}*Phi_h + {params.beta.toFixed(1)}*Phi_c
@@ -466,7 +466,7 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
 
               <div className="eq-box">
                 <div>
-                  <strong>Stage 3 (Dynamic Dijkstra):</strong>{' '}
+                  <strong>Dynamic Dijkstra:</strong>{' '}
                   {dynamicTelemetry.stage3Ms.toFixed(3)} ms (every k={params.rerouteInterval} ticks)
                 </div>
                 <div>
@@ -477,7 +477,7 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
 
               <div className="eq-box">
                 <div>
-                  <strong>Stage 4 (Monte Carlo):</strong> Non-blocking Web Worker
+                  <strong>Monte Carlo Runner:</strong> Non-blocking Web Worker
                 </div>
                 <div>
                   Empirical T95, T100, Safe %, Peak rho across M={mcTrialsChoice} paired trials.

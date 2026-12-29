@@ -1,0 +1,561 @@
+{
+  "commit_sha": "8433e828a6641cb7a6e66f3ff8b45143700d8d04",
+  "environment": {
+    "python_version": "3.13.18",
+    "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "processor": "",
+    "node_version": "v22.24.0"
+  },
+  "include_simulation": true,
+  "all_deterministic_fields_matched": true,
+  "comparisons": [
+    {
+      "dataset": "app/benchmark_results.csv",
+      "rows_baseline": 600,
+      "rows_regenerated": 600,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {
+        "mean_stage1_ms": {
+          "baseline_mean": 0.191294,
+          "regenerated_mean": 0.085709,
+          "mean_ratio_regen_to_base": 0.448
+        },
+        "mean_stage2_ms": {
+          "baseline_mean": 0.149556,
+          "regenerated_mean": 0.095694,
+          "mean_ratio_regen_to_base": 0.6399
+        },
+        "mean_stage3_ms": {
+          "baseline_mean": 0.032126,
+          "regenerated_mean": 0.028433,
+          "mean_ratio_regen_to_base": 0.8851
+        }
+      }
+    },
+    {
+      "dataset": "data/ablation_5mode.csv",
+      "rows_baseline": 1500,
+      "rows_regenerated": 1500,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {
+        "mean_stage1_ms": {
+          "baseline_mean": 0.207331,
+          "regenerated_mean": 0.085832,
+          "mean_ratio_regen_to_base": 0.414
+        },
+        "mean_stage2_ms": {
+          "baseline_mean": 0.166345,
+          "regenerated_mean": 0.096901,
+          "mean_ratio_regen_to_base": 0.5825
+        },
+        "mean_stage3_ms": {
+          "baseline_mean": 0.041472,
+          "regenerated_mean": 0.032411,
+          "mean_ratio_regen_to_base": 0.7815
+        }
+      }
+    },
+    {
+      "dataset": "data/sweep_reroute_k.csv",
+      "rows_baseline": 360,
+      "rows_regenerated": 360,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {
+        "mean_stage1_ms": {
+          "baseline_mean": 0.236024,
+          "regenerated_mean": 0.08477,
+          "mean_ratio_regen_to_base": 0.3592
+        },
+        "mean_stage2_ms": {
+          "baseline_mean": 0.216616,
+          "regenerated_mean": 0.103887,
+          "mean_ratio_regen_to_base": 0.4796
+        },
+        "mean_stage3_ms": {
+          "baseline_mean": 0.116742,
+          "regenerated_mean": 0.078692,
+          "mean_ratio_regen_to_base": 0.6741
+        }
+      }
+    },
+    {
+      "dataset": "data/sweep_crowd_N.csv",
+      "rows_baseline": 540,
+      "rows_regenerated": 540,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {
+        "mean_stage1_ms": {
+          "baseline_mean": 0.205101,
+          "regenerated_mean": 0.085551,
+          "mean_ratio_regen_to_base": 0.4171
+        },
+        "mean_stage2_ms": {
+          "baseline_mean": 0.155286,
+          "regenerated_mean": 0.092974,
+          "mean_ratio_regen_to_base": 0.5987
+        },
+        "mean_stage3_ms": {
+          "baseline_mean": 0.033582,
+          "regenerated_mean": 0.026911,
+          "mean_ratio_regen_to_base": 0.8013
+        }
+      }
+    },
+    {
+      "dataset": "data/sweep_lambda_mu.csv",
+      "rows_baseline": 300,
+      "rows_regenerated": 300,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {
+        "mean_stage1_ms": {
+          "baseline_mean": 0.19737,
+          "regenerated_mean": 0.070884,
+          "mean_ratio_regen_to_base": 0.3591
+        },
+        "mean_stage2_ms": {
+          "baseline_mean": 0.181304,
+          "regenerated_mean": 0.101575,
+          "mean_ratio_regen_to_base": 0.5602
+        },
+        "mean_stage3_ms": {
+          "baseline_mean": 0.071132,
+          "regenerated_mean": 0.052822,
+          "mean_ratio_regen_to_base": 0.7426
+        }
+      }
+    },
+    {
+      "dataset": "data/val_holdout_seeds.csv",
+      "rows_baseline": 900,
+      "rows_regenerated": 900,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {
+        "mean_stage1_ms": {
+          "baseline_mean": 0.187267,
+          "regenerated_mean": 0.085418,
+          "mean_ratio_regen_to_base": 0.4561
+        },
+        "mean_stage2_ms": {
+          "baseline_mean": 0.151316,
+          "regenerated_mean": 0.097896,
+          "mean_ratio_regen_to_base": 0.647
+        },
+        "mean_stage3_ms": {
+          "baseline_mean": 0.040446,
+          "regenerated_mean": 0.03436,
+          "mean_ratio_regen_to_base": 0.8495
+        }
+      }
+    },
+    {
+      "dataset": "data/val_cv_synthetic.csv",
+      "rows_baseline": 8,
+      "rows_regenerated": 8,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {}
+    },
+    {
+      "dataset": "data/val_flood_ca_200ticks.csv",
+      "rows_baseline": 22,
+      "rows_regenerated": 22,
+      "columns_match": true,
+      "deterministic_match": true,
+      "timing_summary_ms": {}
+    }
+  ],
+  "dataset_audit": {
+    "total_executed_rows": 4200,
+    "unique_configurations": 3425,
+    "repeated_executions": 775,
+    "accounting_breakdown": [
+      {
+        "dataset": "app/benchmark_results.csv",
+        "executed_rows": 600,
+        "new_unique_configs": 600,
+        "reused_configs": 0
+      },
+      {
+        "dataset": "data/ablation_5mode.csv",
+        "executed_rows": 1500,
+        "new_unique_configs": 900,
+        "reused_configs": 600
+      },
+      {
+        "dataset": "data/sweep_reroute_k.csv",
+        "executed_rows": 360,
+        "new_unique_configs": 320,
+        "reused_configs": 40
+      },
+      {
+        "dataset": "data/sweep_crowd_N.csv",
+        "executed_rows": 540,
+        "new_unique_configs": 450,
+        "reused_configs": 90
+      },
+      {
+        "dataset": "data/sweep_lambda_mu.csv",
+        "executed_rows": 300,
+        "new_unique_configs": 255,
+        "reused_configs": 45
+      },
+      {
+        "dataset": "data/val_holdout_seeds.csv",
+        "executed_rows": 900,
+        "new_unique_configs": 900,
+        "reused_configs": 0
+      }
+    ],
+    "seed_sets": {
+      "S1_count": 100,
+      "S1_range": [
+        202627,
+        986608
+      ],
+      "S2_count": 100,
+      "S2_range": [
+        900001,
+        1683982
+      ],
+      "disjoint": true
+    },
+    "cross_dataset_consistency": {
+      "matched_pairs": 600,
+      "exact_integer_and_tick_match": true,
+      "max_safe_evac_rate_pct_rounding_diff": 0.0033,
+      "max_peak_rho_diff": 0.0,
+      "max_congested_ticks_diff": 0.0
+    },
+    "datasets": {
+      "app/benchmark_results.csv": {
+        "rows": 600,
+        "columns": [
+          "scenario_id",
+          "trial",
+          "seed",
+          "mode",
+          "agents_total",
+          "evacuated_count",
+          "trapped_count",
+          "safe_evac_rate_pct",
+          "t95_ticks",
+          "t95_seconds",
+          "t100_ticks",
+          "t100_seconds",
+          "reached_95",
+          "reached_100",
+          "peak_bottleneck_density_agents_m2",
+          "congested_agent_ticks_per_agent",
+          "mean_stage1_ms",
+          "mean_stage2_ms",
+          "mean_stage3_ms"
+        ],
+        "scenarios": [
+          "crowd_hall",
+          "kv_school_campus",
+          "odisha_flood_ward"
+        ],
+        "modes": [
+          "dynamic",
+          "static"
+        ],
+        "unique_seeds": 100
+      },
+      "data/ablation_5mode.csv": {
+        "rows": 1500,
+        "columns": [
+          "scenario_id",
+          "trial",
+          "seed",
+          "mode",
+          "agents_total",
+          "evacuated_count",
+          "trapped_count",
+          "safe_evac_rate_pct",
+          "t95_ticks",
+          "t95_seconds",
+          "t100_ticks",
+          "t100_seconds",
+          "reached_95",
+          "reached_100",
+          "peak_bottleneck_density_agents_m2",
+          "congested_agent_ticks_per_agent",
+          "mean_stage1_ms",
+          "mean_stage2_ms",
+          "mean_stage3_ms",
+          "exit_group_counts"
+        ],
+        "scenarios": [
+          "crowd_hall",
+          "kv_school_campus",
+          "odisha_flood_ward"
+        ],
+        "modes": [
+          "crowd_only",
+          "dynamic",
+          "hazard_only",
+          "static_no_pef",
+          "static_pef"
+        ],
+        "unique_seeds": 100
+      },
+      "data/sweep_reroute_k.csv": {
+        "rows": 360,
+        "columns": [
+          "scenario_id",
+          "trial",
+          "seed",
+          "mode",
+          "agents_total",
+          "evacuated_count",
+          "trapped_count",
+          "safe_evac_rate_pct",
+          "t95_ticks",
+          "t95_seconds",
+          "t100_ticks",
+          "t100_seconds",
+          "reached_95",
+          "reached_100",
+          "peak_bottleneck_density_agents_m2",
+          "congested_agent_ticks_per_agent",
+          "mean_stage1_ms",
+          "mean_stage2_ms",
+          "mean_stage3_ms",
+          "reroute_interval"
+        ],
+        "scenarios": [
+          "crowd_hall",
+          "kv_school_campus",
+          "odisha_flood_ward"
+        ],
+        "modes": [
+          "dynamic"
+        ],
+        "unique_seeds": 20
+      },
+      "data/sweep_crowd_N.csv": {
+        "rows": 540,
+        "columns": [
+          "scenario_id",
+          "trial",
+          "seed",
+          "mode",
+          "agents_total",
+          "evacuated_count",
+          "trapped_count",
+          "safe_evac_rate_pct",
+          "t95_ticks",
+          "t95_seconds",
+          "t100_ticks",
+          "t100_seconds",
+          "reached_95",
+          "reached_100",
+          "peak_bottleneck_density_agents_m2",
+          "congested_agent_ticks_per_agent",
+          "mean_stage1_ms",
+          "mean_stage2_ms",
+          "mean_stage3_ms"
+        ],
+        "scenarios": [
+          "crowd_hall",
+          "kv_school_campus",
+          "odisha_flood_ward"
+        ],
+        "modes": [
+          "dynamic",
+          "static"
+        ],
+        "unique_seeds": 15
+      },
+      "data/sweep_lambda_mu.csv": {
+        "rows": 300,
+        "columns": [
+          "scenario_id",
+          "trial",
+          "seed",
+          "mode",
+          "agents_total",
+          "evacuated_count",
+          "trapped_count",
+          "safe_evac_rate_pct",
+          "t95_ticks",
+          "t95_seconds",
+          "t100_ticks",
+          "t100_seconds",
+          "reached_95",
+          "reached_100",
+          "peak_bottleneck_density_agents_m2",
+          "congested_agent_ticks_per_agent",
+          "mean_stage1_ms",
+          "mean_stage2_ms",
+          "mean_stage3_ms",
+          "lambda",
+          "mu"
+        ],
+        "scenarios": [
+          "kv_school_campus"
+        ],
+        "modes": [
+          "dynamic"
+        ],
+        "unique_seeds": 15
+      },
+      "data/val_holdout_seeds.csv": {
+        "rows": 900,
+        "columns": [
+          "scenario_id",
+          "trial",
+          "seed",
+          "mode",
+          "agents_total",
+          "evacuated_count",
+          "trapped_count",
+          "safe_evac_rate_pct",
+          "t95_ticks",
+          "t95_seconds",
+          "t100_ticks",
+          "t100_seconds",
+          "reached_95",
+          "reached_100",
+          "peak_bottleneck_density_agents_m2",
+          "congested_agent_ticks_per_agent",
+          "mean_stage1_ms",
+          "mean_stage2_ms",
+          "mean_stage3_ms",
+          "alpha",
+          "beta",
+          "lambda",
+          "mu",
+          "h_crit",
+          "reroute_interval"
+        ],
+        "scenarios": [
+          "crowd_hall",
+          "kv_school_campus",
+          "odisha_flood_ward"
+        ],
+        "modes": [
+          "dynamic_tuned",
+          "dynamic_universal",
+          "static_pef"
+        ],
+        "unique_seeds": 100
+      }
+    },
+    "synthetic_verification": {
+      "cv_synthetic": {
+        "dataset": "data/val_cv_synthetic.csv",
+        "evidence_tier": "internal_synthetic_verification",
+        "rows": 8,
+        "columns": [
+          "condition",
+          "method",
+          "shadow_drop",
+          "stroke_px",
+          "bias_pct",
+          "precision",
+          "recall",
+          "f1",
+          "iou",
+          "bfs_reachable_pct"
+        ],
+        "methods": [
+          "adaptive",
+          "otsu"
+        ],
+        "shadow_drops": [
+          0,
+          80,
+          100,
+          175
+        ],
+        "stroke_widths_px": [
+          1,
+          2,
+          4
+        ],
+        "bfs_reachable_pct_min": 0.0,
+        "bfs_reachable_pct_max": 0.0,
+        "note": "Synthetic 360x240->60x40 renders only (not real photographed floorplans). bfs_reachable_pct=0.0 reflects the closed-border synthetic fixture with no open outer doorway gap."
+      },
+      "flood_ca_200ticks": {
+        "dataset": "data/val_flood_ca_200ticks.csv",
+        "evidence_tier": "internal_synthetic_verification",
+        "rows": 22,
+        "columns": [
+          "test_case",
+          "tick",
+          "total_mass_m",
+          "rel_mass_error_pct",
+          "head_std_m",
+          "wall_seepage_m"
+        ],
+        "test_cases": [
+          "flat_basin",
+          "solid_barrier"
+        ],
+        "ticks_checked": [
+          1,
+          20,
+          40,
+          60,
+          80,
+          100,
+          120,
+          140,
+          160,
+          180,
+          200
+        ],
+        "max_rel_mass_error_pct": 4.2344e-06,
+        "max_wall_seepage_m": 0.0,
+        "note": "Closed-boundary hydrostatic conservation check only (zero rain, zero exits). Does not constitute external shallow-water hydrodynamic solver validation."
+      }
+    }
+  },
+  "survival_stats_summary": {
+    "kv_school_campus": {
+      "dynamic_rmst95_ticks": 102.78,
+      "static_rmst95_ticks": 215.6,
+      "dynamic_km_median_95": {
+        "median": 78.0,
+        "ci_low": 76.0,
+        "ci_high": 82.0,
+        "reached_pct": 88.0,
+        "ci_method": "cloglog-greenwood"
+      },
+      "dynamic_safe_mean": 97.805
+    },
+    "odisha_flood_ward": {
+      "dynamic_rmst95_ticks": 93.97,
+      "static_rmst95_ticks": 272.14,
+      "dynamic_km_median_95": {
+        "median": 94.0,
+        "ci_low": 93.0,
+        "ci_high": 95.0,
+        "reached_pct": 100.0,
+        "ci_method": "cloglog-greenwood"
+      },
+      "dynamic_safe_mean": 99.54
+    },
+    "crowd_hall": {
+      "dynamic_rmst95_ticks": 83.48,
+      "static_rmst95_ticks": 216.1,
+      "dynamic_km_median_95": {
+        "median": 83.0,
+        "ci_low": 83.0,
+        "ci_high": 84.0,
+        "reached_pct": 100.0,
+        "ci_method": "cloglog-greenwood"
+      },
+      "dynamic_safe_mean": 99.9535
+    }
+  }
+}
