@@ -508,8 +508,13 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
                       <td>{inspectedInfo.d.toFixed(3)}</td>
                     </tr>
                     <tr>
-                      <td>Hazard h(i,j,t)</td>
-                      <td>{inspectedInfo.h.toFixed(3)}</td>
+                      <td>
+                        {scenario.hazardMode === 'flood' ? 'Flood Depth h' : 'Fire Intensity h'}
+                      </td>
+                      <td>
+                        {inspectedInfo.h.toFixed(3)}
+                        {scenario.hazardMode === 'flood' ? ' m' : ' [0-1]'}
+                      </td>
                     </tr>
                     <tr>
                       <td>Local Density rho</td>
@@ -544,7 +549,8 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
               ) : (
                 <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-muted)' }}>
                   Select the Inspect brush under the canvas and tap any cell to inspect elevation,
-                  drainage/fuel, hazard intensity, and Dijkstra potential.
+                  drainage/fuel, hazard {scenario.hazardMode === 'flood' ? 'depth (m)' : 'intensity'},
+                  and Dijkstra potential.
                 </p>
               )}
             </section>
@@ -552,9 +558,9 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
         )}
 
         {activeTab === 'montecarlo' && (
-          <section className="panel-block" aria-label="Stage 4 Monte Carlo Worker">
+          <section className="panel-block" aria-label="Monte Carlo Experiment Runner">
             <h2 className="panel-heading">
-              <span>Stage 4 Monte Carlo Worker</span>
+              <span>Monte Carlo Worker</span>
               <span className="tabular">{mcTrialsChoice} paired trials</span>
             </h2>
 
@@ -615,8 +621,9 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
             {mcResult ? (
               <>
                 <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }} className="tabular">
-                  Computed {mcResult.trialsCount} paired runs in {mcResult.elapsedMs.toFixed(0)} ms
-                  (Web Worker)
+                  {mcResult.trialsCount} paired runs (cap &tau;={mcResult.dynamicSummary.maxTicks}t ={' '}
+                  {(mcResult.dynamicSummary.maxTicks * mcResult.tickSeconds).toFixed(0)}s) in{' '}
+                  {mcResult.elapsedMs.toFixed(0)} ms
                 </div>
                 <table className="data-table tabular">
                   <thead>
@@ -629,7 +636,7 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
                   </thead>
                   <tbody>
                     <tr>
-                      <td>T95 (t / s)</td>
+                      <td>Capped T95 (RMST)</td>
                       <td>
                         {mcResult.staticSummary.meanT95.toFixed(0)}±
                         {mcResult.staticSummary.sdT95.toFixed(0)}t (
@@ -646,14 +653,36 @@ export const InspectorRail: React.FC<InspectorRailProps> = ({
                       </td>
                     </tr>
                     <tr>
-                      <td>Med T95 / R95</td>
+                      <td>R95 Done / Cap</td>
                       <td>
-                        {mcResult.staticSummary.medianT95Label} ({mcResult.staticSummary.reached95Pct.toFixed(0)}%)
+                        {mcResult.staticSummary.completed95Count}/
+                        {mcResult.staticSummary.incomplete95Count} (
+                        {mcResult.staticSummary.reached95Pct.toFixed(0)}%)
                       </td>
                       <td>
-                        {mcResult.dynamicSummary.medianT95Label} ({mcResult.dynamicSummary.reached95Pct.toFixed(0)}%)
+                        {mcResult.dynamicSummary.completed95Count}/
+                        {mcResult.dynamicSummary.incomplete95Count} (
+                        {mcResult.dynamicSummary.reached95Pct.toFixed(0)}%)
                       </td>
                       <td>{mcResult.pValueT95 < 0.001 ? 'p<1e-3' : `p=${mcResult.pValueT95.toFixed(3)}`}</td>
+                    </tr>
+                    <tr>
+                      <td>Med T95 (done-only)</td>
+                      <td>
+                        {mcResult.staticSummary.medianT95Label} (
+                        {mcResult.staticSummary.meanT95CompletedOnly !== null
+                          ? `${mcResult.staticSummary.meanT95CompletedOnly.toFixed(0)}t`
+                          : 'NR'}
+                        )
+                      </td>
+                      <td>
+                        {mcResult.dynamicSummary.medianT95Label} (
+                        {mcResult.dynamicSummary.meanT95CompletedOnly !== null
+                          ? `${mcResult.dynamicSummary.meanT95CompletedOnly.toFixed(0)}t`
+                          : 'NR'}
+                        )
+                      </td>
+                      <td>--</td>
                     </tr>
                     <tr>
                       <td>T100 (t / s)</td>
