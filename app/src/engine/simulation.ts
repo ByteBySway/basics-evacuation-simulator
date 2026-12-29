@@ -2,17 +2,23 @@ import {
   Agent,
   CellType,
   EvacuationSample,
-  GRID_HEIGHT,
   GRID_SIZE,
   GRID_WIDTH,
   GridState,
   HazardMode,
   RoutingMode,
   ScenarioDefinition,
+  SimulationCompletionStatus,
   SimulationParams,
   StageTelemetry,
 } from './types.ts';
 import { SeededRNG } from './prng.ts';
+import {
+  NEIGHBORS,
+  clampHazard,
+  inBounds,
+  isEvacuationSink,
+} from './geometry.ts';
 import {
   countOpenExitCells,
   injectHazardAt,
@@ -25,15 +31,18 @@ import {
   stepCrowdAgents,
   updateCrowdDensity,
 } from './pefCrowd.ts';
-import { createGridStateFromScenario, isEvacuationSink } from '../scenarios/schema.ts';
+import { createGridStateFromScenario } from '../scenarios/schema.ts';
 
 function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
+const MAX_CURVE_HISTORY_SAMPLES = 1000;
+
 export class SimulationInstance {
   readonly scenario: ScenarioDefinition;
   readonly routingMode: RoutingMode;
+  readonly maxTicks: number;
   readonly grid: GridState;
   readonly agents: Agent[];
   readonly params: SimulationParams;
@@ -66,6 +75,7 @@ export class SimulationInstance {
   ) {
     this.scenario = scenario;
     this.routingMode = routingMode;
+    this.maxTicks = Math.max(1, Math.round(scenario.maxTicks ?? 280));
     this.params = { ...scenario.defaultParams, ...paramsOverride };
     this.params.agentCount = Math.max(50, Math.min(400, Math.round(this.params.agentCount)));
     this.rng = new SeededRNG(seed);
@@ -76,22 +86,27 @@ export class SimulationInstance {
       this.grid.hazard.fill(0);
       if (scenario.inflowEdges) {
         for (const inf of scenario.inflowEdges) {
+          if (!inBounds(inf.x, inf.y)) continue;
           const idx = inf.y * GRID_WIDTH + inf.x;
           if (this.grid.cellType[idx] !== CellType.WALL) {
-            this.grid.hazard[idx] = Math.max(this.grid.hazard[idx], Math.min(1, inf.intensity * 2));
+            this.grid.hazard[idx] = Math.max(
+              this.grid.hazard[idx],
+              clampHazard(inf.intensity * 2, scenario.hazardMode)
+            );
           }
         }
       }
       for (const ig of forcedIgnitions) {
         injectHazardAt(this.grid, ig.x, ig.y, scenario.hazardMode, 1);
+        if (!inBounds(ig.x, ig.y)) continue;
         const idx = ig.y * GRID_WIDTH + ig.x;
         if (this.grid.cellType[idx] !== CellType.WALL) {
-          this.grid.hazard[idx] = Math.max(0, Math.min(1, ig.intensity));
+          this.grid.hazard[idx] = clampHazard(ig.intensity, scenario.hazardMode);
         }
       }
     }
 
-    // Compute baseline static distance field once at t = 0 (lambda = 0, mu = 0)
+    // Compute baseline static distance field once at t = 0 (lambda = 0, mu = 0, ignoring closed doors/exits & hazards)
     const staticField = this.router.computeField(this.grid, this.params, {
       ignoreDynamicWeights: true,
       ignoreClosedAndHazard: true,
@@ -147,6 +162,8 @@ export class SimulationInstance {
 
     this.lastTelemetry = {
       tick: 0,
+      maxTicks: this.maxTicks,
+      completionStatus: this.completionStatus,
       stage1Ms: 0,
       stage2Ms: 0,
       stage3Ms: t3Ms,
@@ -176,8 +193,32 @@ export class SimulationInstance {
     return this.scenario.hazardMode;
   }
 
+  /** True when every agent is resolved (evacuated or trapped). */
   get isComplete(): boolean {
     return this.evacuatedCount + this.trappedCount >= this.agents.length;
+  }
+
+  /** True when the tick counter has reached the scenario's maxTicks horizon. */
+  get isTimeLimitReached(): boolean {
+    return this.tick >= this.maxTicks;
+  }
+
+  /** True when stepping should halt (either all agents resolved or time limit reached). */
+  get isStopped(): boolean {
+    return this.isComplete || this.isTimeLimitReached;
+  }
+
+  get completionStatus(): SimulationCompletionStatus {
+    if (this.agents.length === 0 || this.evacuatedCount >= this.agents.length) {
+      return 'evacuated';
+    }
+    if (this.isComplete) {
+      return this.trappedCount > 0 ? 'trapped' : 'evacuated';
+    }
+    if (this.isTimeLimitReached) {
+      return 'time_limit';
+    }
+    return 'active';
   }
 
   updateParams(next: Partial<SimulationParams>): void {
@@ -185,7 +226,7 @@ export class SimulationInstance {
     this.dirtyRoute = true;
   }
 
-  /** Judge tap hazard injection triggers Stage 3 re-route on the very next/current tick. */
+  /** Interactive hazard injection triggers immediate dynamic routing recomputation. */
   applyJudgeHazard(x: number, y: number, radius = 1): boolean {
     const changed = injectHazardAt(this.grid, x, y, this.scenario.hazardMode, radius);
     if (changed) {
@@ -213,7 +254,7 @@ export class SimulationInstance {
     return changed;
   }
 
-  /** Judge tap exit toggle triggers immediate Stage 3 re-route. */
+  /** Interactive exit toggle triggers immediate dynamic routing recomputation. */
   applyJudgeExitToggle(x: number, y: number): boolean | null {
     const res = toggleExitAt(this.grid, x, y);
     if (res !== null) {
@@ -251,12 +292,12 @@ export class SimulationInstance {
     const tickStart = nowMs();
     this.tick++;
 
-    // STAGE 1: Cellular Automata Hazard Spread
+    // 1. Hazard Cellular-Automata Update
     const s1Start = nowMs();
     stepHazardCA(this.grid, this.scenario.hazardMode, this.params);
     const stage1Ms = nowMs() - s1Start;
 
-    // STAGE 3: Time-Dependent Dynamic Dijkstra (every k ticks or immediate on judge tap)
+    // 2. Periodically Scheduled Dynamic Routing Recomputation (every k ticks or dirtyRoute)
     let stage3Ms = 0;
     let reroutedThisTick = false;
     const interval = Math.max(1, Math.round(this.params.rerouteInterval));
@@ -272,7 +313,7 @@ export class SimulationInstance {
       this.dirtyRoute = false;
     }
 
-    // STAGE 2: Composite Potential Energy Field + 8-Directional Crowd Stepping
+    // 3. Composite Potential-Field Calculation + 8-Directional Crowd Movement
     const s2Start = nowMs();
     const activeExitField =
       this.routingMode === 'dynamic' ? this.dynamicDistField : this.staticDistField;
@@ -321,11 +362,13 @@ export class SimulationInstance {
     const totalTickMs = nowMs() - tickStart;
     this.lastTelemetry = {
       tick: this.tick,
+      maxTicks: this.maxTicks,
+      completionStatus: this.completionStatus,
       stage1Ms,
       stage2Ms,
       stage3Ms,
       totalTickMs,
-      activeCount: totalAgents - this.evacuatedCount - this.trappedCount,
+      activeCount: Math.max(0, totalAgents - this.evacuatedCount - this.trappedCount),
       evacuatedCount: this.evacuatedCount,
       trappedCount: this.trappedCount,
       totalAgents,
@@ -340,12 +383,23 @@ export class SimulationInstance {
       openExitCells: countOpenExitCells(this.grid),
     };
 
-    this.curveHistory.push({
-      tick: this.tick,
-      evacuatedPct: evacPct,
-      trappedPct,
-      peakDensity: currentPeakDensity,
-    });
+    const maxSamples = Math.min(MAX_CURVE_HISTORY_SAMPLES, this.maxTicks + 1);
+    if (this.curveHistory.length < maxSamples) {
+      this.curveHistory.push({
+        tick: this.tick,
+        evacuatedPct: evacPct,
+        trappedPct,
+        peakDensity: currentPeakDensity,
+      });
+    } else if (maxSamples > 1) {
+      // Preserve sample 0 and update trailing sample without unbounded memory growth
+      this.curveHistory[maxSamples - 1] = {
+        tick: this.tick,
+        evacuatedPct: evacPct,
+        trappedPct,
+        peakDensity: currentPeakDensity,
+      };
+    }
 
     return this.lastTelemetry;
   }
@@ -354,7 +408,7 @@ export class SimulationInstance {
 /**
  * Generates deterministic initial agent spawns on safe walkable FLOOR/ROAD cells
  * at least minExitDistance away from exits so routes are non-trivial and identical
- * across Static Baseline vs BASICs Dynamic comparisons.
+ * across Static Baseline vs Dynamic comparisons.
  */
 export function generateAgentSpawns(
   grid: GridState,
@@ -364,7 +418,7 @@ export function generateAgentSpawns(
 ): { x: number; y: number; speed: number; reactionDelay: number }[] {
   const rng = new SeededRNG(seed ^ 0x9e3779b9);
 
-  // Compute unweighted BFS distance from exits to avoid spawning directly on top of exit thresholds
+  // Compute unweighted BFS distance from exits
   const exitDist = new Int16Array(GRID_SIZE);
   exitDist.fill(-1);
   const q = new Int32Array(GRID_SIZE);
@@ -381,17 +435,14 @@ export function generateAgentSpawns(
     const cx = cur % GRID_WIDTH;
     const cy = (cur - cx) / GRID_WIDTH;
     const d = exitDist[cur] + 1;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (dx === 0 && dy === 0) continue;
-        const nx = cx + dx;
-        const ny = cy + dy;
-        if (nx < 0 || nx >= GRID_WIDTH || ny < 0 || ny >= GRID_HEIGHT) continue;
-        const nIdx = ny * GRID_WIDTH + nx;
-        if (grid.cellType[nIdx] === CellType.WALL || exitDist[nIdx] !== -1) continue;
-        exitDist[nIdx] = d;
-        q[tail++] = nIdx;
-      }
+    for (const { dx, dy } of NEIGHBORS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (!inBounds(nx, ny)) continue;
+      const nIdx = ny * GRID_WIDTH + nx;
+      if (grid.cellType[nIdx] === CellType.WALL || exitDist[nIdx] !== -1) continue;
+      exitDist[nIdx] = d;
+      q[tail++] = nIdx;
     }
   }
 
@@ -402,7 +453,7 @@ export function generateAgentSpawns(
     const t = grid.cellType[i];
     if (t !== CellType.FLOOR && t !== CellType.ROAD) continue;
     if (grid.hazard[i] >= 0.3) continue;
-    if (exitDist[i] < 0) continue; // unreachable cell
+    if (exitDist[i] < 0) continue;
     if (exitDist[i] >= minExitDistance) {
       primaryCandidates.push(i);
     } else if (exitDist[i] >= 2) {

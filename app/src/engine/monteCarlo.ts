@@ -114,16 +114,19 @@ function regularizedIncompleteBeta(x: number, a: number, b: number): number {
 
 /** Paired two-tailed Student's t-test p-value across matched trials. */
 export function pairedTTestPValue(xs: number[], ys: number[]): number {
-  const n = Math.min(xs.length, ys.length);
-  if (n < 2) return 1;
+  if (xs.length !== ys.length || xs.length < 2) return 1;
   const diffs: number[] = [];
-  for (let i = 0; i < n; i++) diffs.push(xs[i] - ys[i]);
+  for (let i = 0; i < xs.length; i++) {
+    const d = xs[i] - ys[i];
+    if (Number.isFinite(d)) diffs.push(d);
+  }
+  if (diffs.length < 2) return 1;
   const { mean, sd } = meanAndSd(diffs);
   if (sd <= 1e-12) {
     return Math.abs(mean) <= 1e-12 ? 1 : 0;
   }
-  const tAbs = Math.abs(mean) / (sd / Math.sqrt(n));
-  const df = n - 1;
+  const tAbs = Math.abs(mean) / (sd / Math.sqrt(diffs.length));
+  const df = diffs.length - 1;
   const x = df / (df + tAbs * tAbs);
   const p = regularizedIncompleteBeta(x, df / 2, 0.5);
   return Math.max(0, Math.min(1, p));
@@ -138,16 +141,24 @@ function summarizeTrialSubset(
   const n = subset.length || 1;
   const t95Arr = subset.map((t) => t.t95Ticks);
   const t100Arr = subset.map((t) => t.t100Ticks);
+  const t95Completed = subset.filter((t) => t.reached95).map((t) => t.t95Ticks);
+  const t100Completed = subset.filter((t) => t.reached100).map((t) => t.t100Ticks);
   const t95Sorted = [...t95Arr].sort((a, b) => a - b);
   const t100Sorted = [...t100Arr].sort((a, b) => a - b);
 
-  const reached95Count = subset.filter((t) => t.reached95).length;
-  const reached100Count = subset.filter((t) => t.reached100).length;
-  const reached95Pct = (reached95Count / n) * 100;
-  const reached100Pct = (reached100Count / n) * 100;
+  const completed95Count = t95Completed.length;
+  const incomplete95Count = subset.length - completed95Count;
+  const completed100Count = t100Completed.length;
+  const incomplete100Count = subset.length - completed100Count;
+  const reached95Pct = (completed95Count / n) * 100;
+  const reached100Pct = (completed100Count / n) * 100;
 
   const t95Stats = meanAndSd(t95Arr);
   const t100Stats = meanAndSd(t100Arr);
+  const meanT95CompletedOnly =
+    t95Completed.length > 0 ? meanAndSd(t95Completed).mean : null;
+  const meanT100CompletedOnly =
+    t100Completed.length > 0 ? meanAndSd(t100Completed).mean : null;
   const safeStats = meanAndSd(subset.map((t) => t.safeEvacRatePct));
   const trappedStats = meanAndSd(subset.map((t) => t.trappedCount));
   const densityStats = meanAndSd(subset.map((t) => t.peakBottleneckDensity));
@@ -171,15 +182,22 @@ function summarizeTrialSubset(
     mode,
     ablationMode,
     trials: subset.length,
+    maxTicks,
+    completed95Count,
+    incomplete95Count,
+    completed100Count,
+    incomplete100Count,
     reached95Pct,
     reached100Pct,
     meanT95: t95Stats.mean,
     sdT95: t95Stats.sd,
+    meanT95CompletedOnly,
     medianT95,
     medianT95Label,
     p95T95: percentile(t95Sorted, 0.95),
     meanT100: t100Stats.mean,
     sdT100: t100Stats.sd,
+    meanT100CompletedOnly,
     medianT100Label,
     meanSafeEvacRatePct: safeStats.mean,
     sdSafeEvacRatePct: safeStats.sd,
@@ -199,6 +217,7 @@ function pickTrialIgnitions(
   scenario: ScenarioDefinition,
   rng: SeededRNG
 ): HazardPoint[] {
+  const maxIntensity = scenario.hazardMode === 'flood' ? 2.5 : 1.0;
   const zones = scenario.ignitionZones;
   if (zones && zones.length > 0) {
     const picked = zones[rng.nextInt(0, zones.length - 1)];
@@ -210,7 +229,7 @@ function pickTrialIgnitions(
   return scenario.initialHazards.map((h) => ({
     x: Math.max(1, Math.min(GRID_WIDTH - 2, h.x + rng.nextInt(-2, 2))),
     y: Math.max(1, Math.min(GRID_HEIGHT - 2, h.y + rng.nextInt(-2, 2))),
-    intensity: Math.max(0.7, Math.min(1.0, h.intensity)),
+    intensity: Math.max(0.7, Math.min(maxIntensity, h.intensity)),
   }));
 }
 
