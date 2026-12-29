@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: "BASICs: Bi-Layer Cellular Automata and Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra Routing for Offline Multi-Hazard Evacuation Planning"
-message: "If you use this software, datasets, or analysis scripts, please cite this repository."
+message: "If you use this software, datasets, or analysis scripts, please cite this repository. Software is licensed under MIT (LICENSE); datasets, tables, and figures are licensed under CC-BY-4.0 (DATA_LICENSE)."
 type: software
 authors:
   - family-names: Kabisatpathy
@@ -17,6 +17,8 @@ keywords:
   - potential energy field
   - flood runoff modeling
   - survival analysis
-license: MIT
+license:
+  - MIT
+  - CC-BY-4.0
 version: "1.1.0"
 date-released: "2026-12-29"

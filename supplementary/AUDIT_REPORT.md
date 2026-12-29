@@ -69,9 +69,11 @@ Dynamic per-scenario sum means: `kv_school_campus = 0.4358 ms`, `odisha_flood_wa
 - **Python tests**: `18/18` unit, validator, synthetic-check, manifest-integrity, and table-to-JSON consistency tests (`analysis/test_statistics.py`), including expanded KM zero-survival/tie/censoring boundary tests and open-doorway CV checks.
 - **Checksums**: `17/17` tracked artifacts strictly verified via `python analysis/verify_checksums.py --verify` (complete manifest coverage, zero duplicates, zero unexpected paths, LF-normalized text hashing; never auto-regenerated in CI).
 
-## 7. Remaining Manual Release Actions (Repository Owner / Authors)
-1. **Branch protection on `main`**: Enable GitHub branch protection requiring pull requests, passing `build-and-test` and `python-reproducibility` status checks, and blocking force pushes and branch deletion. Keep tag `v1.1.0` untouched at `22127d2`.
-2. **Dataset licensing confirmation**: Confirm with both authors whether MIT (currently declared in `.zenodo.json`) or a dedicated data license (e.g., CC-BY-4.0) is intended for the research datasets before minting the permanent archive.
-3. **New release & Zenodo archival DOI sync**: Cut a new release tag (e.g., `v1.2.0`) after final governance updates, connect GitHub to Zenodo to mint a permanent DOI, and synchronize version, DOI, authors, and title across `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
-4. **External R check (optional)**: Independently confirm `kaplan_meier_median_greenwood()` boundary cases against R's `survival::survfit(..., conf.type="log-log")` in an environment with R installed.
-5. **Author surname spelling**: Confirmed as **`Suryansh Kabisatpathy`** (matching `LICENSE`, `CITATION.cff`, `.zenodo.json`, and updated manuscript).
+## 7. Governance Status & Remaining Release Actions (Repository Owner / Authors)
+- **Branch protection on `main` (verified active)**: GitHub reports `protected: true` with required status checks `build-and-test` and `python-reproducibility` (`enforcement_level: "non_admins"`). Repository owner may optionally double-check PR review requirements, force-push/deletion blocks, and admin enforcement in **Settings -> Branches** (not readable by the non-admin CI token). Keep tag `v1.1.0` untouched at `22127d2`.
+- **Dual licensing (confirmed by both authors)**: Software source code is licensed under **MIT** (`LICENSE`), and generated datasets, tables, figures, and supplementary documentation are licensed under **CC-BY-4.0** (`DATA_LICENSE`). Both `Suryansh Kabisatpathy` and `Swayangjeet Nayak` are listed on both licenses.
+- **Author surname spelling (confirmed)**: **`Suryansh Kabisatpathy`** (matching `LICENSE`, `DATA_LICENSE`, `CITATION.cff`, `.zenodo.json`, and updated manuscript).
+
+### Still remaining before journal submission
+1. **New release & Zenodo archival DOI sync**: Cut a new release tag (e.g., `v1.2.0`) from `main`, connect GitHub to Zenodo to mint a permanent DOI, and synchronize version, DOI, authors, and title across `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
+2. **External R check (optional)**: Independently confirm `kaplan_meier_median_greenwood()` boundary cases against R's `survival::survfit(..., conf.type="log-log")` in an environment with R installed.
