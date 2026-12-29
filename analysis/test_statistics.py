@@ -206,6 +206,35 @@ class TestStatisticalMethods(unittest.TestCase):
         with self.assertRaises(AssertionError):
             crc.assert_numerical_tolerance(0.0, 0.0, float("inf"), tol=crc.TOL)
 
+    def test_r_crosscheck_baseline_comparison(self) -> None:
+        import copy
+
+        baseline = json.loads(
+            (REPO_ROOT / "supplementary" / "r_survival_crosscheck.json").read_text(encoding="utf-8")
+        )
+        # Identical report (even with patch-level python_version difference) passes
+        same = copy.deepcopy(baseline)
+        same["python_version"] = "3.13.99"
+        crc.compare_against_baseline(same, baseline)
+
+        # Drifted summary value fails
+        bad_summary = copy.deepcopy(baseline)
+        bad_summary["cases"][0]["python"]["median"] = 999.0
+        with self.assertRaises(AssertionError):
+            crc.compare_against_baseline(bad_summary, baseline)
+
+        # Drifted global pointwise max diff fails
+        bad_diff = copy.deepcopy(baseline)
+        bad_diff["global_pointwise_agreement"]["max_abs_diff_upper"] = 1e-13
+        with self.assertRaises(AssertionError):
+            crc.compare_against_baseline(bad_diff, baseline)
+
+        # Changed R version fails
+        bad_ver = copy.deepcopy(baseline)
+        bad_ver["survival_package_version"] = "3.6-0"
+        with self.assertRaises(AssertionError):
+            crc.compare_against_baseline(bad_ver, baseline)
+
 
 class TestDatasetValidatorRegressions(unittest.TestCase):
     def test_seed_sets_reject_overlap_and_duplicates(self) -> None:

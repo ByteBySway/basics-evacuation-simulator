@@ -121,6 +121,72 @@ def assert_numerical_tolerance(
             )
 
 
+def compare_against_baseline(
+    regen: dict[str, Any], baseline: dict[str, Any], diff_tol: float = 1e-14
+) -> None:
+    """
+    Fail if regenerated R cross-check results drift from the committed baseline JSON.
+    Ignores only patch-level Python version differences (recorded in logs).
+    """
+    for key in (
+        "r_version",
+        "survival_package_version",
+        "scope_summary",
+        "intentional_convention_differences",
+    ):
+        if regen.get(key) != baseline.get(key):
+            raise AssertionError(
+                f"R cross-check baseline mismatch in {key!r}: "
+                f"regenerated={regen.get(key)!r} != baseline={baseline.get(key)!r}"
+            )
+
+    g_new = regen["global_pointwise_agreement"]
+    g_old = baseline["global_pointwise_agreement"]
+    for key in ("tolerance", "na_none_mismatches", "unexpected_summary_mismatches"):
+        if g_new.get(key) != g_old.get(key):
+            raise AssertionError(
+                f"R cross-check global mismatch in {key!r}: {g_new.get(key)!r} != {g_old.get(key)!r}"
+            )
+    for key in ("max_abs_diff_surv", "max_abs_diff_lower", "max_abs_diff_upper"):
+        vn, vo = float(g_new[key]), float(g_old[key])
+        if not (math.isfinite(vn) and math.isfinite(vo)) or abs(vn - vo) > diff_tol:
+            raise AssertionError(
+                f"R cross-check global diff drifted in {key!r}: regen={vn} vs baseline={vo} (tol={diff_tol})"
+            )
+
+    c_new = regen["cases"]
+    c_old = baseline["cases"]
+    if len(c_new) != len(c_old):
+        raise AssertionError(f"R cross-check case count mismatch: regen={len(c_new)} vs baseline={len(c_old)}")
+
+    for rn, ro in zip(c_new, c_old):
+        cname = ro.get("case")
+        for key in (
+            "case",
+            "group",
+            "n",
+            "events",
+            "event_time_points",
+            "ends_at_zero_survival",
+            "python",
+            "r_survfit",
+            "summary_comparison",
+        ):
+            if rn.get(key) != ro.get(key):
+                raise AssertionError(
+                    f"R cross-check mismatch in case {cname!r} field {key!r}: "
+                    f"regen={rn.get(key)!r} != baseline={ro.get(key)!r}"
+                )
+        for dkey in ("surv", "lower", "upper"):
+            vn = float(rn["pointwise_max_abs_diff"][dkey])
+            vo = float(ro["pointwise_max_abs_diff"][dkey])
+            if not (math.isfinite(vn) and math.isfinite(vo)) or abs(vn - vo) > diff_tol:
+                raise AssertionError(
+                    f"R cross-check pointwise diff drifted in case {cname!r} ({dkey}): "
+                    f"regen={vn} vs baseline={vo} (tol={diff_tol})"
+                )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -128,6 +194,12 @@ def main() -> None:
         type=Path,
         default=REPO_ROOT / "supplementary",
         help="Directory to write r_survival_crosscheck.json and r_session_info.txt",
+    )
+    parser.add_argument(
+        "--compare-against",
+        type=Path,
+        default=None,
+        help="Optional committed baseline r_survival_crosscheck.json to compare against",
     )
     args = parser.parse_args()
     r_script = ANALYSIS_DIR / "crosscheck_r_survival.R"
@@ -322,6 +394,11 @@ def main() -> None:
     assert_numerical_tolerance(global_max_s, global_max_l, global_max_u, tol=TOL)
     if na_mismatches > 0 or unexpected > 0:
         raise SystemExit(1)
+
+    if args.compare_against is not None:
+        baseline = json.loads(args.compare_against.read_text(encoding="utf-8"))
+        compare_against_baseline(report, baseline)
+        print(f"[MATCH] Regenerated R cross-check matches committed baseline: {args.compare_against}")
 
 
 if __name__ == "__main__":
