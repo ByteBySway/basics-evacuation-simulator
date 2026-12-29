@@ -42,13 +42,19 @@ This repository explicitly separates three distinct levels of evidence:
 ## 4. Statistical Methodology & Corrections (`analysis/survival_analysis.py`)
 - **Strict JSON**: Zero-variance `PeakRho` paired t-test (`kv_school_campus`, all differences `0.0`) is emitted as JSON `null` with an explanatory `t_test_p_rho_note` (`allow_nan=False`).
 - **Paired event-order chi-square**: Accurately named `paired_event_order_chi2()` (not Mantel-Haenszel), recording `dyn_first`, `stat_first`, `ties`, `df=1`, `continuity_corrected=True`, formula, and assumptions.
-- **Kaplan-Meier median 95% CI upgrade & zero-survival fix**: `kaplan_meier_median_greenwood()` uses the **complementary log-log (cloglog) transformed Greenwood band** with the right-continuous step-function inversion convention (`median = min{t : S(t) <= 0.5}`, `ci_low = min{t : L(t) is defined and L(t) <= 0.5}`, `ci_high = min{t : U(t) is defined and U(t) <= 0.5}`, matching the `survival::survfit(conf.type='log-log')` formula; R itself was not installed in the audit container, so verification uses exact analytical unit tests).
-  - **Zero-survival boundary fix**: When `S(t)` reaches `0`, the cloglog transform and Greenwood SE for `log(S(t))` are undefined; the implementation now emits `None` (`NA`) instead of substituting `[0.0, 0.0]`. On the all-events tie test `[10, 10, 20, 30, 40, 50]`, `U(40) = 0.5168 > 0.5` and `S(50) = 0`, so the expected upper median CI is now `None` (`NA`) rather than `50.0`. Additional boundary tests cover zero Greenwood variance (`[10, 10, 10]`), finite upper CI crossing before `S=0` (12 events), tied events+censoring at the same timestamp, and all-censored inputs.
-  - **Impact on repository results**: None of `table_iv.csv`, `table_v.csv`, `survival_stats.json`, or Figures 3–6 changed numerically under the zero-survival fix (in both all-events dynamic `T95` curves, `U(t)` crosses `0.5` well before `S(t) = 0`):
-    - `kv_school_campus` dynamic `T95`: `78.0 [76, 82]`
-    - `odisha_flood_ward` dynamic `T95`: `94.0 [93, 95]`
-    - `crowd_hall` dynamic `T95`: `83.0 [83, 84]`
-    - `crowd_hall` dynamic `T100`: `95.0 [94, 96]`
+- **Kaplan-Meier median 95% CI upgrade, zero-survival fix & R cross-check**: `kaplan_meier_median_greenwood()` uses the **complementary log-log (cloglog) transformed Greenwood band** with the right-continuous step-function inversion convention (`median = min{t : S(t) <= 0.5}`, `ci_low = min{t : L(t) is defined and L(t) <= 0.5}`, `ci_high = min{t : U(t) is defined and U(t) <= 0.5}`).
+  - **Zero-survival boundary fix**: When `S(t)` reaches `0`, the cloglog transform and Greenwood SE for `log(S(t))` are undefined; the implementation emits `None` (`NA`) instead of `[0.0, 0.0]`. On `[10, 10, 20, 30, 40, 50]` all events, `U(40) = 0.5168 > 0.5` and `S(50) = 0`, so the upper median CI is `None` (`NA`).
+  - **Executed cross-check against R `4.3.3` / `survival 3.5-8` (`survfit(..., conf.type="log-log")`)**:
+    - **Pointwise match (106 event times across the 5 dynamic benchmark curves, 2 ending at `S=0`)**: `0` `NA`/`None` mismatches; max `|S_py - S_R| = 2.220e-16`, max `|L_py - L_R| = 5.551e-16`, max `|U_py - U_R| = 6.106e-16`.
+    - **All 4 estimable Table IV medians & 95% CIs match R identically**:
+      - `kv_school_campus` dynamic `T95`: `78.0 [76, 82]`
+      - `odisha_flood_ward` dynamic `T95`: `94.0 [93, 95]`
+      - `crowd_hall` dynamic `T95`: `83.0 [83, 84]`
+      - `crowd_hall` dynamic `T100`: `95.0 [94, 96]`
+    - **Pointwise boundary check on `[10, 10, 20, 30, 40, 50]` all events**: R returns `L=NA, U=NA` at `t=50 (S=0)`, confirming our zero-survival fix.
+    - **Two documented summary-table convention differences** (not numerical errors):
+      1. *Exact `S(t) = 0.5` plateau*: our right-continuous infimum returns `min{t : S(t) <= 0.5}` (`20.0`, `60.0`, `20.0`), while R's `survfit` print table returns the plateau midpoint (`25.0`, `65.0`, `25.0`). All CIs match identically.
+      2. *`0.95LCL` when median is `NR`*: when `S(t)` never reaches `0.5`, our function returns `ci_low = None`, whereas R may still report a finite `0.95LCL` (`below_50pct`: `50.0`; `kv_school_campus` dynamic `T100`: `113.0`).
 - **Restricted/capped `T95` test scope**: Exact sign tests, Wilcoxon signed-rank tests, and `paired_event_order_chi2()` applied to capped `T95` (`tau = 280` ticks) explicitly evaluate the **paired restricted/capped endpoint**, not independent censoring-aware survival tests.
 
 ## 5. Performance-Claim Audit (`"Sub-Millisecond"`)
@@ -67,13 +73,14 @@ Dynamic per-scenario sum means: `kv_school_campus = 0.4358 ms`, `odisha_flood_wa
 - **Synthetic CV/Flood regeneration**: Verified byte-for-byte deterministic (LF-normalized) in CI (`build-and-test`) across all 3 synthetic fixtures (`val_cv_synthetic.csv`, `val_cv_open_doorway_synthetic.csv`, `val_flood_ca_200ticks.csv`).
 - **Full clean-clone reproduction (canonical upstream run verified)**: Verified via GitHub Actions `full-reproduction.yml` directly on `Suryansh7174/basics-evacuation-simulator` (`main`), run [`52545404372`](https://github.com/Suryansh7174/basics-evacuation-simulator/actions/runs/52545404372) at commit `7283da7177feb903dfdf140bb7bd61113cc10ebb` (Azure Ubuntu x86_64, Node `v22.24.0`, Python `3.13.18`, duration `2m36s`): **all 4,200 simulation rows + 34 synthetic verification rows (`4,234` total across 9 CSVs, including `val_cv_open_doorway_synthetic.csv` at `100.0%` BFS reachability)** regenerated with `all_deterministic_fields_matched: true` (canonical record saved at [`supplementary/full_reproduction_audit_7283da7.json`](full_reproduction_audit_7283da7.json)). Host-dependent `mean_stage*_ms` timings varied as expected (`benchmark_results.csv` overall mean `0.064 + 0.067 + 0.024 = 0.155 ms/tick` on the runner vs. `0.191 + 0.150 + 0.032 = 0.373 ms/tick` baseline). The earlier fork proof on ancestor commit `8433e82` ([`52529854504`](https://github.com/ByteBySway/basics-evacuation-simulator/actions/runs/52529854504), `4,230` rows) is superseded by this canonical run and kept at `supplementary/full_reproduction_audit_8433e82.json` for historical provenance.
 - **Python tests**: `18/18` unit, validator, synthetic-check, manifest-integrity, and table-to-JSON consistency tests (`analysis/test_statistics.py`), including expanded KM zero-survival/tie/censoring boundary tests and open-doorway CV checks.
+- **External R cross-check**: Verified against R `4.3.3` / `survival 3.5-8` (`survfit(..., conf.type="log-log")`) across 8 boundary cases and all 12 benchmark survival curves (106 event-time points checked, max diff `6.106e-16`, `0` `NA`/`None` mismatches).
 - **Checksums**: `17/17` tracked artifacts strictly verified via `python analysis/verify_checksums.py --verify` (complete manifest coverage, zero duplicates, zero unexpected paths, LF-normalized text hashing; never auto-regenerated in CI).
 
 ## 7. Governance Status & Remaining Release Actions (Repository Owner / Authors)
 - **Branch protection on `main` (verified active)**: GitHub reports `protected: true` with required status checks `build-and-test` and `python-reproducibility` (`enforcement_level: "non_admins"`). Repository owner may optionally double-check PR review requirements, force-push/deletion blocks, and admin enforcement in **Settings -> Branches** (not readable by the non-admin CI token). Keep tag `v1.1.0` untouched at `22127d2`.
 - **Dual licensing (confirmed by both authors)**: Software source code is licensed under **MIT** (`LICENSE`), and generated datasets, tables, figures, and supplementary documentation are licensed under **CC-BY-4.0** (`DATA_LICENSE`). Both `Suryansh Kabisatpathy` and `Swayangjeet Nayak` are listed on both licenses.
 - **Author surname spelling (confirmed)**: **`Suryansh Kabisatpathy`** (matching `LICENSE`, `DATA_LICENSE`, `CITATION.cff`, `.zenodo.json`, and updated manuscript).
+- **External R verification (completed)**: Verified against R `4.3.3` / `survival 3.5-8` (see Section 4).
 
 ### Still remaining before journal submission
 1. **New release & Zenodo archival DOI sync**: Cut a new release tag (e.g., `v1.2.0`) from `main`, connect GitHub to Zenodo to mint a permanent DOI, and synchronize version, DOI, authors, and title across `CITATION.cff`, `.zenodo.json`, `README.md`, and the manuscript.
-2. **External R check (optional)**: Independently confirm `kaplan_meier_median_greenwood()` boundary cases against R's `survival::survfit(..., conf.type="log-log")` in an environment with R installed.
