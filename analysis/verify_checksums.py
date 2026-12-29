@@ -29,6 +29,11 @@ TRACKED_ARTIFACTS = [
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
+    if path.suffix.lower() in {".csv", ".json", ".md", ".txt"}:
+        # Normalize CRLF -> LF so checksums match identically across Windows and Linux checkouts
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        h.update(data)
+        return h.hexdigest()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)

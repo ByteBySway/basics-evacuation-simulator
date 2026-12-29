@@ -149,10 +149,10 @@ function makeEmptyGrid(): GridState {
   for (const cfg of configs) {
     const rgba = renderSyntheticFloorplan(cfg.drop, cfg.stroke);
     const res = analyzeHighResFloorplan(rgba, W, H, {
-      thresholdMode: cfg.method,
+      cvMode: cfg.method,
       adaptiveBiasPct: cfg.bias,
-      autoOuterDoors: true,
-      removeSpeckles: true,
+      autoBorderDoors: true,
+      denoiseSpeckles: true,
     });
     let tp = 0, fp = 0, fn = 0;
     for (let y = 0; y < GRID_HEIGHT; y++) {
