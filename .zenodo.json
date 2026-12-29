@@ -28,6 +28,16 @@
       "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator",
       "relation": "isSupplementTo",
       "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator/releases/tag/v1.2.0",
+      "relation": "isIdenticalTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.25763471",
+      "relation": "isIdenticalTo",
+      "scheme": "doi"
     }
   ]
 }
