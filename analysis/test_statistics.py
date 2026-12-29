@@ -22,6 +22,7 @@ REPO_ROOT = ANALYSIS_DIR.parent
 if str(ANALYSIS_DIR) not in sys.path:
     sys.path.insert(0, str(ANALYSIS_DIR))
 
+import compare_r_crosscheck as crc  # noqa: E402
 import survival_analysis as sa  # noqa: E402
 import validate_datasets as vd  # noqa: E402
 import verify_checksums as vc  # noqa: E402
@@ -193,6 +194,17 @@ class TestStatisticalMethods(unittest.TestCase):
         # Outside margin -> p_tost == 1.0
         res_out = sa.tost_equivalence(np.array([100.0] * 10), np.array([98.0] * 10), margin=0.5)
         self.assertEqual(res_out["p_tost"], 1.0)
+
+    def test_r_crosscheck_tolerance_assertion(self) -> None:
+        crc.assert_numerical_tolerance(5.6e-16, 5.6e-16, 6.2e-16, tol=crc.TOL)
+        with self.assertRaises(AssertionError):
+            crc.assert_numerical_tolerance(2e-12, 0.0, 0.0, tol=crc.TOL)
+        with self.assertRaises(AssertionError):
+            crc.assert_numerical_tolerance(0.0, 2e-12, 0.0, tol=crc.TOL)
+        with self.assertRaises(AssertionError):
+            crc.assert_numerical_tolerance(0.0, 0.0, float("nan"), tol=crc.TOL)
+        with self.assertRaises(AssertionError):
+            crc.assert_numerical_tolerance(0.0, 0.0, float("inf"), tol=crc.TOL)
 
 
 class TestDatasetValidatorRegressions(unittest.TestCase):

@@ -79,4 +79,5 @@ Expected outputs:
 - Console printout of **Table IV** and **Table V**, plus `analysis/table_iv.csv` and `analysis/table_v.csv`
 - `analysis/survival_stats.json` (strict JSON with `allow_nan=False`, cloglog Greenwood KM 95% CIs, restricted/capped `T95` test scope metadata)
 - `analysis/figures/fig3_primary_benchmark.png` through `fig6_scalability.png`
-- `18/18` Python unit/regression tests passing and `17/17` SHA-256 checksums verified (complete manifest coverage, no duplicates, no unexpected paths)
+- `19/19` Python unit/regression tests passing and `19/19` SHA-256 checksums verified (including `supplementary/r_survival_crosscheck.json` and `supplementary/r_session_info.txt`; complete manifest coverage, no duplicates, no unexpected paths)
+- Optional local R cross-check (executed automatically in CI): `python analysis/compare_r_crosscheck.py --out-dir /tmp/basics_r_check` (requires `Rscript` and R package `survival`; asserts max pointwise diff `<= 1e-12`)
