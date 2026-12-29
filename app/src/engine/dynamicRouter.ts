@@ -1,17 +1,18 @@
 import {
-  CellType,
-  GRID_HEIGHT,
   GRID_SIZE,
   GRID_WIDTH,
   GridState,
   SimulationParams,
-  SQRT2,
 } from './types.ts';
-import { isEvacuationSink } from '../scenarios/schema.ts';
-
-const DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
-const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
-const STEP_DIST = [SQRT2, 1, SQRT2, 1, 1, SQRT2, 1, SQRT2] as const;
+import {
+  NEIGHBORS,
+  NEIGHBOR_DIST,
+  NEIGHBOR_DX,
+  NEIGHBOR_DY,
+  isCellTraversable,
+  isDiagonalBlockedForAgent,
+  isEvacuationSink,
+} from './geometry.ts';
 
 /**
  * Preallocated typed-array binary min-heap (doubles capacity only if exceeded)
@@ -104,9 +105,11 @@ export class DynamicRouter {
    * current hazard and crowd-density snapshot (non-predictive; does not forecast
    * future hazard trajectories):
    *   w(v -> u, t) = dist(v, u) + lambda * h_u(t) + mu * rho_u(t)
-   * Note: In reverse Dijkstra from settled node u (closer to exit) to neighbor v
-   * (upstream), an agent walking v -> u pays the traversal distance plus hazard/density
-   * penalty of entering u (and cells with h >= hCrit have infinite cost).
+   *
+   * Static baseline assumptions (ignoreDynamicWeights: true, ignoreClosedAndHazard: true):
+   *   Computes static shortest geometric paths once at t=0 ignoring dynamic
+   *   hazard weights (lambda=0), crowd weights (mu=0), critical hazard thresholds,
+   *   closed doors, and closed exits/shelters.
    */
   computeField(
     grid: GridState,
@@ -114,8 +117,8 @@ export class DynamicRouter {
     options: { ignoreDynamicWeights?: boolean; ignoreClosedAndHazard?: boolean } = {}
   ): Float32Array {
     const { cellType, exitOpen, hazard, localDensity } = grid;
-    const lambda = options.ignoreDynamicWeights ? 0 : params.lambda;
-    const mu = options.ignoreDynamicWeights ? 0 : params.mu;
+    const lambda = options.ignoreDynamicWeights ? 0 : Math.max(0, params.lambda);
+    const mu = options.ignoreDynamicWeights ? 0 : Math.max(0, params.mu);
     const hCrit = params.hCrit;
     const ignoreHazards = options.ignoreClosedAndHazard ?? false;
 
@@ -127,7 +130,7 @@ export class DynamicRouter {
     visited.fill(0);
     heap.reset();
 
-    // Multi-source initialization from all open EXIT / SHELTER nodes
+    // Multi-source initialization from all open, non-lethal EXIT / SHELTER nodes
     for (let i = 0; i < GRID_SIZE; i++) {
       if (isEvacuationSink(cellType[i])) {
         if (!ignoreHazards && (exitOpen[i] === 0 || hazard[i] >= hCrit)) {
@@ -152,33 +155,22 @@ export class DynamicRouter {
       const uDensity = ignoreHazards ? 0 : localDensity[u];
       const enterPenaltyU = lambda * uHazard + mu * uDensity;
 
-      for (let n = 0; n < 8; n++) {
-        const dx = DX[n];
-        const dy = DY[n];
+      for (let n = 0; n < NEIGHBORS.length; n++) {
+        const dx = NEIGHBOR_DX[n];
+        const dy = NEIGHBOR_DY[n];
         const vx = ux + dx;
         const vy = uy + dy;
-        if (vx < 0 || vx >= GRID_WIDTH || vy < 0 || vy >= GRID_HEIGHT) continue;
+        if (!isCellTraversable(cellType, exitOpen, hazard, vx, vy, ignoreHazards, true, hCrit)) {
+          continue;
+        }
 
         const v = vy * GRID_WIDTH + vx;
         if (visited[v]) continue;
 
-        const vType = cellType[v];
-        if (vType === CellType.WALL) continue;
-        if (!ignoreHazards && vType === CellType.DOOR && exitOpen[v] === 0) continue;
+        // Prevent finite-radius agents from clipping diagonally across wall corners
+        if (dx !== 0 && dy !== 0 && isDiagonalBlockedForAgent(cellType, ux, uy, vx, vy)) continue;
 
-        // Prevent diagonal corner cutting through walls
-        if (dx !== 0 && dy !== 0) {
-          const adj1 = cellType[uy * GRID_WIDTH + vx];
-          const adj2 = cellType[vy * GRID_WIDTH + ux];
-          if (adj1 === CellType.WALL || adj2 === CellType.WALL) continue;
-        }
-
-        // Cells exceeding critical hazard h_crit have infinite edge weight (impassable)
-        if (!ignoreHazards && hazard[v] >= hCrit) {
-          continue;
-        }
-
-        const edgeWeight = STEP_DIST[n] + enterPenaltyU;
+        const edgeWeight = NEIGHBOR_DIST[n] + enterPenaltyU;
         const alt = topDist + edgeWeight;
         if (alt < dist[v]) {
           dist[v] = alt;
