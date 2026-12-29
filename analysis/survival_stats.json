@@ -13,7 +13,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 32.0
+          "reached_pct": 32.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 89.07,
         "safe_sd": 6.932947250322735,
@@ -32,14 +33,16 @@
         "km_median_95": {
           "median": 78.0,
           "ci_low": 76.0,
-          "ci_high": 81.0,
-          "reached_pct": 88.0
+          "ci_high": 82.0,
+          "reached_pct": 88.0,
+          "ci_method": "cloglog-greenwood"
         },
         "km_median_100": {
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 40.0
+          "reached_pct": 40.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 97.805,
         "safe_sd": 2.9796405111619717,
@@ -69,15 +72,23 @@
           "ties": 12,
           "losses": 18,
           "double_censored_ties": 12,
-          "p": 2.0783545041774735e-08
+          "p": 2.0783545041774735e-08,
+          "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)"
         },
         "wilcoxon_p_t95": 3.1547059956742486e-11,
+        "wilcoxon_p_t95_scope": "paired restricted/capped endpoint (tau=280 ticks)",
         "paired_event_order_chi2": {
           "chi2": 29.556818181818183,
           "p": 5.43013011462734e-08,
+          "df": 1,
           "dyn_first": 70,
           "stat_first": 18,
-          "method": "continuity-corrected paired event-order chi2 (1 df)"
+          "ties": 12,
+          "continuity_corrected": true,
+          "formula": "(max(0, |W - L| - 1)^2) / (W + L)",
+          "method": "continuity-corrected paired event-order chi2 (1 df)",
+          "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)",
+          "assumptions": "Independent seed pairs; H0: P(dyn < stat) = P(stat < dyn); ties excluded from denominator."
         },
         "shapiro_w": 0.7393599671298735,
         "shapiro_p": 4.944977993155252e-12,
@@ -104,7 +115,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 7.000000000000001
+          "reached_pct": 7.000000000000001,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 89.655,
         "safe_sd": 4.092796702559857,
@@ -123,14 +135,16 @@
         "km_median_95": {
           "median": 94.0,
           "ci_low": 93.0,
-          "ci_high": 94.0,
-          "reached_pct": 100.0
+          "ci_high": 95.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "km_median_100": {
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 39.0
+          "reached_pct": 39.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.54,
         "safe_sd": 0.45327094044792393,
@@ -160,15 +174,23 @@
           "ties": 1,
           "losses": 2,
           "double_censored_ties": 0,
-          "p": 1.5622601366996918e-26
+          "p": 1.5622601366996918e-26,
+          "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)"
         },
         "wilcoxon_p_t95": 5.75271232688316e-18,
+        "wilcoxon_p_t95_scope": "paired restricted/capped endpoint (tau=280 ticks)",
         "paired_event_order_chi2": {
           "chi2": 89.25252525252525,
           "p": 3.474990346215922e-21,
+          "df": 1,
           "dyn_first": 97,
           "stat_first": 2,
-          "method": "continuity-corrected paired event-order chi2 (1 df)"
+          "ties": 1,
+          "continuity_corrected": true,
+          "formula": "(max(0, |W - L| - 1)^2) / (W + L)",
+          "method": "continuity-corrected paired event-order chi2 (1 df)",
+          "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)",
+          "assumptions": "Independent seed pairs; H0: P(dyn < stat) = P(stat < dyn); ties excluded from denominator."
         },
         "shapiro_w": 0.2832803590607286,
         "shapiro_p": 7.01369063437358e-20,
@@ -195,7 +217,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 33.0
+          "reached_pct": 33.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 94.4334,
         "safe_sd": 1.762005411656579,
@@ -214,14 +237,16 @@
         "km_median_95": {
           "median": 83.0,
           "ci_low": 83.0,
-          "ci_high": 83.0,
-          "reached_pct": 100.0
+          "ci_high": 84.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "km_median_100": {
           "median": 95.0,
           "ci_low": 94.0,
-          "ci_high": 95.0,
-          "reached_pct": 93.0
+          "ci_high": 96.0,
+          "reached_pct": 93.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.9535,
         "safe_sd": 0.25037497131827324,
@@ -251,15 +276,23 @@
           "ties": 9,
           "losses": 3,
           "double_censored_ties": 0,
-          "p": 1.0151703314527744e-22
+          "p": 1.0151703314527744e-22,
+          "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)"
         },
         "wilcoxon_p_t95": 2.057900951526848e-16,
+        "wilcoxon_p_t95_scope": "paired restricted/capped endpoint (tau=280 ticks)",
         "paired_event_order_chi2": {
           "chi2": 77.53846153846153,
           "p": 1.3016298780220758e-18,
+          "df": 1,
           "dyn_first": 88,
           "stat_first": 3,
-          "method": "continuity-corrected paired event-order chi2 (1 df)"
+          "ties": 9,
+          "continuity_corrected": true,
+          "formula": "(max(0, |W - L| - 1)^2) / (W + L)",
+          "method": "continuity-corrected paired event-order chi2 (1 df)",
+          "endpoint_scope": "paired restricted/capped endpoint (tau=280 ticks)",
+          "assumptions": "Independent seed pairs; H0: P(dyn < stat) = P(stat < dyn); ties excluded from denominator."
         },
         "shapiro_w": 0.6188741169503901,
         "shapiro_p": 9.966998047644845e-15,
@@ -269,7 +302,7 @@
         "delta_cong": 1.957494,
         "wilcoxon_p_cong": 1.1484549237468879e-17,
         "dz_cong": 1.621551321069691,
-        "t_test_p_rho": 0.31974847413930135,
+        "t_test_p_rho": 0.3197484741393014,
         "t_test_p_rho_note": null
       }
     }
@@ -285,7 +318,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 34.0
+          "reached_pct": 34.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 84.36,
         "trap_mean": 30.78,
@@ -301,7 +335,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 32.0
+          "reached_pct": 32.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 89.07,
         "trap_mean": 21.82,
@@ -315,9 +350,10 @@
         "rmst95_sd": 76.43113953690008,
         "km_median_95": {
           "median": 78.0,
-          "ci_low": 75.0,
-          "ci_high": 89.0,
-          "reached_pct": 83.0
+          "ci_low": 74.0,
+          "ci_high": 92.0,
+          "reached_pct": 83.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 97.23,
         "trap_mean": 5.54,
@@ -331,9 +367,10 @@
         "rmst95_sd": 63.710306319410606,
         "km_median_95": {
           "median": 81.0,
-          "ci_low": 78.0,
-          "ci_high": 92.0,
-          "reached_pct": 89.0
+          "ci_low": 77.0,
+          "ci_high": 95.0,
+          "reached_pct": 89.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 97.575,
         "trap_mean": 4.85,
@@ -348,8 +385,9 @@
         "km_median_95": {
           "median": 78.0,
           "ci_low": 76.0,
-          "ci_high": 81.0,
-          "reached_pct": 88.0
+          "ci_high": 82.0,
+          "reached_pct": 88.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 97.805,
         "trap_mean": 4.39,
@@ -378,7 +416,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 14.000000000000002
+          "reached_pct": 14.000000000000002,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 89.435,
         "trap_mean": 17.28,
@@ -394,7 +433,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 7.000000000000001
+          "reached_pct": 7.000000000000001,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 89.655,
         "trap_mean": 12.92,
@@ -409,8 +449,9 @@
         "km_median_95": {
           "median": 85.0,
           "ci_low": 84.0,
-          "ci_high": 84.0,
-          "reached_pct": 100.0
+          "ci_high": 85.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.565,
         "trap_mean": 0.87,
@@ -425,8 +466,9 @@
         "km_median_95": {
           "median": 109.0,
           "ci_low": 107.0,
-          "ci_high": 111.0,
-          "reached_pct": 100.0
+          "ci_high": 112.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 98.26,
         "trap_mean": 3.48,
@@ -441,8 +483,9 @@
         "km_median_95": {
           "median": 94.0,
           "ci_low": 93.0,
-          "ci_high": 94.0,
-          "reached_pct": 100.0
+          "ci_high": 95.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.54,
         "trap_mean": 0.92,
@@ -471,7 +514,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 0.0
+          "reached_pct": 0.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 84.229998,
         "trap_mean": 47.31,
@@ -487,7 +531,8 @@
           "median": null,
           "ci_low": null,
           "ci_high": null,
-          "reached_pct": 33.0
+          "reached_pct": 33.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 94.433334,
         "trap_mean": 16.7,
@@ -502,8 +547,9 @@
         "km_median_95": {
           "median": 79.0,
           "ci_low": 79.0,
-          "ci_high": 79.0,
-          "reached_pct": 100.0
+          "ci_high": 80.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.99,
         "trap_mean": 0.03,
@@ -518,8 +564,9 @@
         "km_median_95": {
           "median": 84.0,
           "ci_low": 84.0,
-          "ci_high": 84.0,
-          "reached_pct": 100.0
+          "ci_high": 85.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.596668,
         "trap_mean": 1.21,
@@ -534,8 +581,9 @@
         "km_median_95": {
           "median": 83.0,
           "ci_low": 83.0,
-          "ci_high": 83.0,
-          "reached_pct": 100.0
+          "ci_high": 84.0,
+          "reached_pct": 100.0,
+          "ci_method": "cloglog-greenwood"
         },
         "safe_mean": 99.95333500000001,
         "trap_mean": 0.14,
