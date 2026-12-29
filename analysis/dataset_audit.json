@@ -1,0 +1,143 @@
+{
+  "total_executed_rows": 4200,
+  "unique_configurations": 3425,
+  "repeated_executions": 775,
+  "accounting_breakdown": [
+    {
+      "dataset": "app/benchmark_results.csv",
+      "executed_rows": 600,
+      "new_unique_configs": 600,
+      "reused_configs": 0
+    },
+    {
+      "dataset": "data/ablation_5mode.csv",
+      "executed_rows": 1500,
+      "new_unique_configs": 900,
+      "reused_configs": 600
+    },
+    {
+      "dataset": "data/sweep_reroute_k.csv",
+      "executed_rows": 360,
+      "new_unique_configs": 320,
+      "reused_configs": 40
+    },
+    {
+      "dataset": "data/sweep_crowd_N.csv",
+      "executed_rows": 540,
+      "new_unique_configs": 450,
+      "reused_configs": 90
+    },
+    {
+      "dataset": "data/sweep_lambda_mu.csv",
+      "executed_rows": 300,
+      "new_unique_configs": 255,
+      "reused_configs": 45
+    },
+    {
+      "dataset": "data/val_holdout_seeds.csv",
+      "executed_rows": 900,
+      "new_unique_configs": 900,
+      "reused_configs": 0
+    }
+  ],
+  "seed_sets": {
+    "S1_count": 100,
+    "S1_range": [
+      202627,
+      986608
+    ],
+    "S2_count": 100,
+    "S2_range": [
+      900001,
+      1683982
+    ],
+    "disjoint": true
+  },
+  "cross_dataset_consistency": {
+    "matched_pairs": 600,
+    "exact_integer_and_tick_match": true,
+    "max_safe_evac_rate_pct_rounding_diff": 0.0033,
+    "max_peak_rho_diff": 0.0,
+    "max_congested_ticks_diff": 0.0
+  },
+  "datasets": {
+    "app/benchmark_results.csv": {
+      "rows": 600,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "modes": [
+        "dynamic",
+        "static"
+      ],
+      "unique_seeds": 100
+    },
+    "data/ablation_5mode.csv": {
+      "rows": 1500,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "modes": [
+        "crowd_only",
+        "dynamic",
+        "hazard_only",
+        "static_no_pef",
+        "static_pef"
+      ],
+      "unique_seeds": 100
+    },
+    "data/sweep_reroute_k.csv": {
+      "rows": 360,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "modes": [
+        "dynamic"
+      ],
+      "unique_seeds": 20
+    },
+    "data/sweep_crowd_N.csv": {
+      "rows": 540,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "modes": [
+        "dynamic",
+        "static"
+      ],
+      "unique_seeds": 15
+    },
+    "data/sweep_lambda_mu.csv": {
+      "rows": 300,
+      "scenarios": [
+        "kv_school_campus"
+      ],
+      "modes": [
+        "dynamic"
+      ],
+      "unique_seeds": 15
+    },
+    "data/val_holdout_seeds.csv": {
+      "rows": 900,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "modes": [
+        "dynamic_tuned",
+        "dynamic_universal",
+        "static_pef"
+      ],
+      "unique_seeds": 100
+    }
+  }
+}

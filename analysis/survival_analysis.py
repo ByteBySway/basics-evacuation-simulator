@@ -138,21 +138,39 @@ def wilcoxon_paired(xs: np.ndarray, ys: np.ndarray) -> tuple[float, float]:
     return float(res.statistic), float(res.pvalue)
 
 
-def stratified_mantel_haenszel(stat_t: np.ndarray, dyn_t: np.ndarray) -> dict[str, float]:
-    """Seed-stratified Mantel-Haenszel test over matched 2-item seed strata."""
+def paired_event_order_chi2(stat_t: np.ndarray, dyn_t: np.ndarray) -> dict[str, Any]:
+    """
+    Continuity-corrected McNemar-type chi-square test (1 df) on paired T95 event order.
+    Compares discordant pairs where dynamic finishes strictly before static (W)
+    versus static strictly before dynamic (L):
+        chi2 = (max(0, |W - L| - 1)^2) / (W + L)
+    This is the asymptotic chi-square counterpart to the exact paired sign test.
+    """
     s = np.asarray(stat_t, dtype=float)
     d = np.asarray(dyn_t, dtype=float)
     dyn_first = int(np.sum(d < s))
     stat_first = int(np.sum(s < d))
     n_disc = dyn_first + stat_first
     if n_disc == 0:
-        return {"chi2": 0.0, "p": 1.0}
+        return {
+            "chi2": None,
+            "p": None,
+            "dyn_first": 0,
+            "stat_first": 0,
+            "note": "Undefined: zero discordant pairs (all pairs tied).",
+        }
     obs = float(dyn_first)
     exp = 0.5 * n_disc
     var = 0.25 * n_disc
     chi2 = (max(0.0, abs(obs - exp) - 0.5) ** 2) / var
     p = float(stats.chi2.sf(chi2, df=1))
-    return {"chi2": float(chi2), "p": p}
+    return {
+        "chi2": float(chi2),
+        "p": p,
+        "dyn_first": dyn_first,
+        "stat_first": stat_first,
+        "method": "continuity-corrected paired event-order chi2 (1 df)",
+    }
 
 
 def cohens_dz(xs: np.ndarray, ys: np.ndarray) -> float:
@@ -242,7 +260,7 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
         mcn100 = exact_mcnemar(s_r100, d_r100)
         sign95 = exact_sign_test(s_t95, d_t95)
         _, pw_t95 = wilcoxon_paired(s_t95, d_t95)
-        mh = stratified_mantel_haenszel(s_t95, d_t95)
+        eo_chi2 = paired_event_order_chi2(s_t95, d_t95)
         sw_w, sw_p = stats.shapiro(s_t95 - d_t95)
 
         km_s95 = kaplan_meier_median_greenwood(s_t95, s_r95)
@@ -260,7 +278,16 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
 
         _, pw_trap = wilcoxon_paired(s_trap, d_trap)
         _, pw_cong = wilcoxon_paired(s_cong, d_cong)
-        _, pt_rho = stats.ttest_rel(s_rho, d_rho)
+        rho_diff = s_rho - d_rho
+        if float(np.std(rho_diff, ddof=1)) <= 1e-12:
+            pt_rho: float | None = None
+            pt_rho_note: str | None = (
+                "Undefined: zero paired difference variance (all paired PeakRho differences equal 0.0)."
+            )
+        else:
+            _, pt_rho_val = stats.ttest_rel(s_rho, d_rho)
+            pt_rho = float(pt_rho_val) if math.isfinite(float(pt_rho_val)) else None
+            pt_rho_note = None if pt_rho is not None else "Undefined: non-finite t-test result."
 
         out[sc] = {
             "n": len(stat),
@@ -302,7 +329,7 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                 "delta_rmst95_ci95": [ci_lo, ci_hi],
                 "sign_test_t95": sign95,
                 "wilcoxon_p_t95": pw_t95,
-                "mantel_haenszel": mh,
+                "paired_event_order_chi2": eo_chi2,
                 "shapiro_w": float(sw_w),
                 "shapiro_p": float(sw_p),
                 "delta_trap": float(np.mean(s_trap - d_trap)),
@@ -311,7 +338,8 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                 "delta_cong": float(np.mean(s_cong - d_cong)),
                 "wilcoxon_p_cong": pw_cong,
                 "dz_cong": cohens_dz(s_cong, d_cong),
-                "t_test_p_rho": float(pt_rho),
+                "t_test_p_rho": pt_rho,
+                "t_test_p_rho_note": pt_rho_note,
             },
         }
 
@@ -460,7 +488,7 @@ def main() -> None:
         summary["holdout_s2"] = hold_summary
 
     out_json = root / "analysis" / "survival_stats.json"
-    out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    out_json.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"\nSaved full statistical summary -> {out_json}")
 
 

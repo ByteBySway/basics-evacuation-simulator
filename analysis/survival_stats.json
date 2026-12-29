@@ -72,9 +72,12 @@
           "p": 2.0783545041774735e-08
         },
         "wilcoxon_p_t95": 3.1547059956742486e-11,
-        "mantel_haenszel": {
+        "paired_event_order_chi2": {
           "chi2": 29.556818181818183,
-          "p": 5.43013011462734e-08
+          "p": 5.43013011462734e-08,
+          "dyn_first": 70,
+          "stat_first": 18,
+          "method": "continuity-corrected paired event-order chi2 (1 df)"
         },
         "shapiro_w": 0.7393599671298735,
         "shapiro_p": 4.944977993155252e-12,
@@ -84,7 +87,8 @@
         "delta_cong": 7.313400000000001,
         "wilcoxon_p_cong": 3.896559845095909e-18,
         "dz_cong": 1.8102194088692933,
-        "t_test_p_rho": NaN
+        "t_test_p_rho": null,
+        "t_test_p_rho_note": "Undefined: zero paired difference variance (all paired PeakRho differences equal 0.0)."
       }
     },
     "odisha_flood_ward": {
@@ -159,9 +163,12 @@
           "p": 1.5622601366996918e-26
         },
         "wilcoxon_p_t95": 5.75271232688316e-18,
-        "mantel_haenszel": {
+        "paired_event_order_chi2": {
           "chi2": 89.25252525252525,
-          "p": 3.474990346215922e-21
+          "p": 3.474990346215922e-21,
+          "dyn_first": 97,
+          "stat_first": 2,
+          "method": "continuity-corrected paired event-order chi2 (1 df)"
         },
         "shapiro_w": 0.2832803590607286,
         "shapiro_p": 7.01369063437358e-20,
@@ -171,7 +178,8 @@
         "delta_cong": 6.6693500000000006,
         "wilcoxon_p_cong": 1.1817541191826926e-17,
         "dz_cong": 1.6485627539487595,
-        "t_test_p_rho": 0.47621647323726846
+        "t_test_p_rho": 0.47621647323726846,
+        "t_test_p_rho_note": null
       }
     },
     "crowd_hall": {
@@ -246,9 +254,12 @@
           "p": 1.0151703314527744e-22
         },
         "wilcoxon_p_t95": 2.057900951526848e-16,
-        "mantel_haenszel": {
+        "paired_event_order_chi2": {
           "chi2": 77.53846153846153,
-          "p": 1.3016298780220758e-18
+          "p": 1.3016298780220758e-18,
+          "dyn_first": 88,
+          "stat_first": 3,
+          "method": "continuity-corrected paired event-order chi2 (1 df)"
         },
         "shapiro_w": 0.6188741169503901,
         "shapiro_p": 9.966998047644845e-15,
@@ -258,7 +269,8 @@
         "delta_cong": 1.957494,
         "wilcoxon_p_cong": 1.1484549237468879e-17,
         "dz_cong": 1.621551321069691,
-        "t_test_p_rho": 0.31974847413930135
+        "t_test_p_rho": 0.31974847413930135,
+        "t_test_p_rho_note": null
       }
     }
   },

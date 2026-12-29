@@ -59,24 +59,20 @@ npx tsx scripts/run_supplementary_experiments.ts
 ```
 Note: Deterministic counts, rates, and tick times (`evacuated_count`, `trapped_count`, `t95_ticks`, `t100_ticks`, `congested_agent_ticks_per_agent`) are bit-for-bit reproducible across platforms; wall-clock `mean_stage*_ms` columns depend on host CPU/runtime.
 
-### Step 3: Run Statistical Analysis (Tables IV & V)
+### Step 3: Validate Datasets, Run Statistical Analysis & Unit Tests
 ```bash
 python -m venv .venv
 # Activate .venv, then:
 pip install -r analysis/requirements.txt
+python analysis/validate_datasets.py
 python analysis/survival_analysis.py
+python analysis/generate_figures.py
+python -m unittest discover -s analysis -p "test_*.py" -v
+python analysis/verify_checksums.py --verify
 ```
 Expected outputs:
-- Console printout of **Table IV** and **Table V**
-- `analysis/table_iv.csv` and `analysis/table_v.csv`
-- `analysis/survival_stats.json` (RMST95, RMST100, Kaplan–Meier medians + Greenwood 95% CIs, paired bootstrap 95% CIs, exact McNemar, exact sign test, Wilcoxon signed-rank, Mantel–Haenszel, Shapiro–Wilk, TOST equivalence, and Holm–Bonferroni adjusted `p`-values)
-
-### Step 4: Reproduce Figures 3–6
-```bash
-python analysis/generate_figures.py
-```
-Expected outputs in `analysis/figures/`:
-- `fig3_primary_benchmark.png`
-- `fig4_ablation_and_exits.png`
-- `fig5_sensitivity.png`
-- `fig6_scalability.png`
+- `analysis/dataset_audit.json` (4,200 rows, 3,425 unique configurations, 775 repeated executions)
+- Console printout of **Table IV** and **Table V**, plus `analysis/table_iv.csv` and `analysis/table_v.csv`
+- `analysis/survival_stats.json` (strict JSON with `allow_nan=False`)
+- `analysis/figures/fig3_primary_benchmark.png` through `fig6_scalability.png`
+- `12/12` Python statistical and artifact tests passing and `16/16` SHA-256 checksums verified

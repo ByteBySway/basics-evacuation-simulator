@@ -69,11 +69,12 @@ def plot_fig3(df_bench: pd.DataFrame, out_dir: Path) -> None:
     for p_x, vals in zip(positions, data):
         jitter = rng.uniform(-0.18, 0.18, size=len(vals))
         ax.scatter(p_x + jitter, vals, s=6, alpha=0.35, color="#222222")
-    ax.axhline(140.0, linestyle="--", color="#444444", linewidth=1.0, label="140 s right-censor cap")
+    ax.axhline(140.0, linestyle="--", color="#444444", linewidth=1.0, label="140 s right-censor cap (did not reach 95%)")
     ax.set_xticks([1.5, 4.1, 6.7])
     ax.set_xticklabels([SCENARIO_SHORT[s] for s in SCENARIO_ORDER])
-    ax.set_ylabel(r"$T_{95}$ Evacuation Time (s)")
-    ax.set_title("(a) Paired $T_{95}$ ($M=100$)")
+    ax.set_ylabel(r"Capped $T_{95}$ (s; 140 s = right-censored)")
+    ax.set_title(r"(a) Paired $T_{95}$ ($M=100$, $\tau=140$ s)")
+    ax.legend(fontsize=7, loc="center right")
     ax.grid(axis="y", alpha=0.3)
 
     # (b) Empirical CDF of R95

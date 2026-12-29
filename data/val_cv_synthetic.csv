@@ -1,0 +1,9 @@
+condition,method,shadow_drop,stroke_px,bias_pct,precision,recall,f1,iou,bfs_reachable_pct
+uniform_4px,otsu,0,4,14,1.0000,1.0000,1.0000,1.0000,0.0
+uniform_4px,adaptive,0,4,14,1.0000,1.0000,1.0000,1.0000,0.0
+shadow80_4px,otsu,80,4,14,1.0000,1.0000,1.0000,1.0000,0.0
+shadow80_4px,adaptive,80,4,14,1.0000,1.0000,1.0000,1.0000,0.0
+shadow175_4px,otsu,175,4,14,1.0000,1.0000,1.0000,1.0000,0.0
+shadow175_4px,adaptive,175,4,14,1.0000,1.0000,1.0000,1.0000,0.0
+shadow100_2px,adaptive,100,2,14,1.0000,1.0000,1.0000,1.0000,0.0
+shadow100_1px,adaptive,100,1,14,1.0000,0.8789,0.9356,0.8789,0.0

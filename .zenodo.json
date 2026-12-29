@@ -1,0 +1,29 @@
+{
+  "title": "BASICs: Sub-Millisecond Bi-Layer Cellular Automata and Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra Routing for Offline Multi-Hazard Evacuation Planning",
+  "upload_type": "software",
+  "description": "Offline-first, zero-backend evacuation simulation engine, synthetic benchmark datasets (4,200 simulation execution records across 3,425 unique configurations), and Python survival-analysis and figure-reproduction scripts.",
+  "creators": [
+    {
+      "name": "Kabisatpathy, Suryansh"
+    },
+    {
+      "name": "Nayak, Swayangjeet"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "cellular automata",
+    "crowd evacuation",
+    "dynamic dijkstra",
+    "potential energy field",
+    "survival analysis",
+    "reproducibility"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
