@@ -28,7 +28,7 @@ The simulation runs a coupled 4-stage pipeline in `app/`:
 | :--- | :--- |
 | `app/` | Vite + React + TypeScript simulation engine, Web Worker pipeline, 16-test Vitest suite, and 100-trial Monte Carlo benchmark (`benchmark_results.csv`). |
 | `docs-site/` | Static interactive documentation site deployed at `basics-escape.vercel.app`. |
-| `video/` | HyperFrames 90-second product demo, editable GSAP/HTML scene compositions, narration script, and synchronized `.srt` subtitles. 
+| `video/` | HyperFrames 90-second product demo, editable GSAP/HTML scene compositions, narration script, and synchronized `.srt` subtitles. |
 
 ## Local Development
 
