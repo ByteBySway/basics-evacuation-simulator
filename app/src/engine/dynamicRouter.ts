@@ -14,8 +14,8 @@ const DY = [-1, -1, -1, 0, 0, 1, 1, 1] as const;
 const STEP_DIST = [SQRT2, 1, SQRT2, 1, 1, SQRT2, 1, SQRT2] as const;
 
 /**
- * Zero-allocation binary min-heap on typed arrays for sub-millisecond
- * Reverse Multi-Source Dijkstra across the 60x40 (2,400-node) walkable graph.
+ * Preallocated typed-array binary min-heap (doubles capacity only if exceeded)
+ * for Reverse Multi-Source Dijkstra across the 60x40 (2,400-node) walkable graph.
  */
 class TypedMinHeap {
   private nodes: Int32Array;
@@ -97,9 +97,12 @@ export class DynamicRouter {
   private readonly heap = new TypedMinHeap(GRID_SIZE);
 
   /**
-   * Stage 3: Time-Dependent Reverse Multi-Source Dijkstra (Lammel, Rieser & Nagel, TU Berlin)
+   * Periodically recomputed snapshot-based dynamic-weight reverse multi-source
+   * Dijkstra routing (inspired by Lammel, Rieser & Nagel, TU Berlin).
    *
-   * Sweeps backward from all open EXIT/SHELTER sinks simultaneously using:
+   * Sweeps backward from all open EXIT/SHELTER sinks simultaneously using the
+   * current hazard and crowd-density snapshot (non-predictive; does not forecast
+   * future hazard trajectories):
    *   w(v -> u, t) = dist(v, u) + lambda * h_u(t) + mu * rho_u(t)
    * Note: In reverse Dijkstra from settled node u (closer to exit) to neighbor v
    * (upstream), an agent walking v -> u pays the traversal distance plus hazard/density

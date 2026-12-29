@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "BASICs: Sub-Millisecond Bi-Layer Cellular Automata and Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra Routing for Offline Multi-Hazard Evacuation Planning"
+title: "BASICs: Bi-Layer Cellular Automata and Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra Routing for Offline Multi-Hazard Evacuation Planning"
 message: "If you use this software, datasets, or analysis scripts, please cite this repository."
 type: software
 authors:
@@ -9,7 +9,7 @@ authors:
     given-names: Swayangjeet
 repository-code: "https://github.com/Suryansh7174/basics-evacuation-simulator"
 url: "https://basics-app-deploy.vercel.app/"
-abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible Monte Carlo datasets and survival-analysis scripts."
+abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible synthetic Monte Carlo datasets (4,200 execution rows across 3,425 unique configurations) and survival-analysis scripts. In the committed reference benchmark (app/benchmark_results.csv), mean headless per-tick engine compute is 0.343-0.436 ms/tick in dynamic mode (excluding Canvas rendering and browser IPC)."
 keywords:
   - cellular automata
   - crowd evacuation
