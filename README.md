@@ -42,7 +42,7 @@ Outside the per-tick simulation loop, the repository includes two standalone mod
 - **Monte Carlo Experiment Runner (`app/src/engine/monteCarlo.ts`, `app/scripts/`)** - executes paired-seed trials headlessly or via Web Workers, reporting completed vs. incomplete counts, observation limits (`maxTicks`), capped/restricted means (`RMST`), and completed-only means (`meanT95CompletedOnly`, `meanT100CompletedOnly`).
 - **Offline CV Floorplan Scanner (`app/src/scenarios/imageMapImporter.ts`)** - provides a `360x240 -> 60x40` Bradley-Roth integral-image + Sobel + HSV + BFS floorplan importer for converting raster drawings into simulation layouts.
 - **Scenario Validation (`app/src/scenarios/schema.ts`)** - preserves full flood depths `[0, 2.5 m]` on export/import round-trips and validates integer counts, nonnegative Dijkstra weights, hazard bounds by mode, coordinate bounds, optional `inflowEdges`/`ignitionZones`/`maxTicks`, and layout reachability.
-- **Documentation Asset Audit (`docs-site/ASSETS_INVENTORY.md`)** - records that `docs-site/index.html` references 14 files in `fonts/` and `images/`, while `docs-site/assets/` holds 1,594 unreferenced kit files (32.94 MB) preserved pending owner licensing review.
+- **Documentation Asset Audit (`docs-site/ASSETS_INVENTORY.md`)** - `docs-site/index.html` references 14 active files in `fonts/` and `images/`; the unused generic template kit `docs-site/assets/` (1,594 files, 32.94 MB) was removed to keep the repository and Zenodo archive lean and avoid bundling unreferenced third-party assets.
 
 ### Performance-Claim Scope
 
