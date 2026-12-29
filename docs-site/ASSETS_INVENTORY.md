@@ -40,12 +40,5 @@
 | `ui/` | 117 | 497.3 | No |
 | `starter.html`, `system.css`, `system.js` | 3 | 169.6 | No |
 
-## Licensing & Attribution Note
-Five internal README files exist inside `docs-site/assets/`:
-- `docs-site/assets/effects/README.md`
-- `docs-site/assets/objects/photo-kit/README.md`
-- `docs-site/assets/objects/_scenes/README.md`
-- `docs-site/assets/objects/_print-core/README.md`
-- `docs-site/assets/objects/product-render/README.md`
-
-No files in `docs-site/assets/` were deleted in this audit because third-party asset provenance and attribution requirements (especially for bundled photos and icons) should be confirmed by the repository owner before removal or relocation. Removing this unused kit later would cut the repository size by ~33 MB without affecting `docs-site/index.html`.
+## Status (Removed)
+`docs-site/assets/` (`1,594` unreferenced generic template/photo/icon files, `32.94 MB`) was removed on branch `docs-sync-and-repro-record` to reduce repository and Zenodo archive size and avoid redistributing unreferenced third-party assets under the MIT archive. All `14` active files referenced by `docs-site/index.html` (`docs-site/fonts/` and `docs-site/images/`) remain intact and verified. The removed kit stays recoverable from Git history prior to that commit if ever needed.

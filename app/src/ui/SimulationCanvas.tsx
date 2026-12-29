@@ -39,7 +39,7 @@ function lerpHexColor(
   return `rgb(${r},${g},${b})`;
 }
 
-// Precomputed 32-step color ramps for zero-alloc 60fps canvas rendering
+// Precomputed 32-step color ramps for canvas rendering
 const FLOOD_RAMP: string[] = Array.from({ length: 33 }, (_, i) =>
   lerpHexColor(14, 165, 233, 30, 58, 138, i / 32)
 );
