@@ -16,6 +16,7 @@
     "pointwise_event_times_5_dynamic_curves": 106
   },
   "global_pointwise_agreement": {
+    "tolerance": 1e-12,
     "na_none_mismatches": 0,
     "max_abs_diff_surv": 5.551115123125783e-16,
     "max_abs_diff_lower": 5.551115123125783e-16,

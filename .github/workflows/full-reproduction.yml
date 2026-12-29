@@ -93,6 +93,12 @@ jobs:
       - name: Run Python statistical, validator & manifest unit tests
         run: python -m unittest discover -s analysis -p "test_*.py" -v
 
+      - name: Run independent R survival::survfit cross-check (TOL=1e-12)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends r-base-core r-cran-survival
+          python analysis/compare_r_crosscheck.py --out-dir /tmp/basics_r_check
+
       - name: Verify SHA-256 checksum manifest (no regeneration)
         run: python analysis/verify_checksums.py --verify
 
@@ -105,6 +111,13 @@ jobs:
           report_path = Path("/tmp/full_reproduction_audit.json")
           report = json.loads(report_path.read_text(encoding="utf-8"))
           report["dataset_audit"] = json.loads(Path("analysis/dataset_audit.json").read_text(encoding="utf-8"))
+          r_check = json.loads(Path("/tmp/basics_r_check/r_survival_crosscheck.json").read_text(encoding="utf-8"))
+          report["r_survival_crosscheck"] = {
+              "r_version": r_check["r_version"],
+              "survival_package_version": r_check["survival_package_version"],
+              "scope_summary": r_check["scope_summary"],
+              "global_pointwise_agreement": r_check["global_pointwise_agreement"],
+          }
           report["survival_stats_summary"] = {
               sc: {
                   "dynamic_rmst95_ticks": rec["dynamic"]["rmst95_ticks"],

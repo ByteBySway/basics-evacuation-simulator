@@ -13,6 +13,7 @@ Run from repository root:
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import subprocess
@@ -29,6 +30,8 @@ if str(ANALYSIS_DIR) not in sys.path:
     sys.path.insert(0, str(ANALYSIS_DIR))
 
 import survival_analysis as sa  # noqa: E402
+
+TOL = 1e-12
 
 BOUNDARY_CASES: dict[str, tuple[list[float], list[bool]]] = {
     "below_50pct": ([50, 60, 280, 280, 280], [True, True, False, False, False]),
@@ -103,7 +106,30 @@ def classify_summary_diff(name: str, py_tup: tuple[Any, ...], r_tup: tuple[Any, 
     return f"unexpected_mismatch({name})"
 
 
+def assert_numerical_tolerance(
+    max_s: float, max_l: float, max_u: float, tol: float = TOL
+) -> None:
+    """Fail if any pointwise R-vs-Python maximum absolute difference is non-finite or exceeds tol."""
+    for label, value in {
+        "survival": max_s,
+        "lower CI": max_l,
+        "upper CI": max_u,
+    }.items():
+        if not math.isfinite(value) or value > tol:
+            raise AssertionError(
+                f"{label} comparison exceeded tolerance ({tol}): {value}"
+            )
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=REPO_ROOT / "supplementary",
+        help="Directory to write r_survival_crosscheck.json and r_session_info.txt",
+    )
+    args = parser.parse_args()
     r_script = ANALYSIS_DIR / "crosscheck_r_survival.R"
     raw = subprocess.check_output(["Rscript", str(r_script)], cwd=REPO_ROOT, text=True)
 
@@ -235,7 +261,7 @@ def main() -> None:
             }
         )
 
-    out_dir = REPO_ROOT / "supplementary"
+    out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     session_path = out_dir / "r_session_info.txt"
     session_path.write_text("\n".join(session_lines).strip() + "\n", encoding="utf-8")
@@ -262,6 +288,7 @@ def main() -> None:
             "pointwise_event_times_5_dynamic_curves": total_pts_bench_5dyn,
         },
         "global_pointwise_agreement": {
+            "tolerance": TOL,
             "na_none_mismatches": na_mismatches,
             "max_abs_diff_surv": global_max_s,
             "max_abs_diff_lower": global_max_l,
@@ -292,6 +319,7 @@ def main() -> None:
     print(json.dumps(report["scope_summary"], indent=2))
     print(json.dumps(report["global_pointwise_agreement"], indent=2))
 
+    assert_numerical_tolerance(global_max_s, global_max_l, global_max_u, tol=TOL)
     if na_mismatches > 0 or unexpected > 0:
         raise SystemExit(1)
 

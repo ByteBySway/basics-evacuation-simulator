@@ -26,6 +26,8 @@ TRACKED_ARTIFACTS = [
     "analysis/figures/fig4_ablation_and_exits.png",
     "analysis/figures/fig5_sensitivity.png",
     "analysis/figures/fig6_scalability.png",
+    "supplementary/r_survival_crosscheck.json",
+    "supplementary/r_session_info.txt",
 ]
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")

@@ -88,6 +88,11 @@ jobs:
           PY
       - name: Run Python statistical, validator & manifest unit tests
         run: python -m unittest discover -s analysis -p "test_*.py" -v
+      - name: Run independent R survival::survfit cross-check (TOL=1e-12)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends r-base-core r-cran-survival
+          python analysis/compare_r_crosscheck.py --out-dir /tmp/basics_r_check
       - name: Validate strict JSON outputs and citation metadata
         run: |
           python - <<'PY'
@@ -97,7 +102,13 @@ jobs:
           def reject_non_standard(token: str) -> None:
               raise ValueError(f"Non-standard JSON token found: {token}")
 
-          for path_str in ("analysis/survival_stats.json", "analysis/dataset_audit.json", ".zenodo.json"):
+          for path_str in (
+              "analysis/survival_stats.json",
+              "analysis/dataset_audit.json",
+              "supplementary/r_survival_crosscheck.json",
+              "/tmp/basics_r_check/r_survival_crosscheck.json",
+              ".zenodo.json",
+          ):
               p = Path(path_str)
               if not p.exists():
                   raise FileNotFoundError(f"Missing required JSON file: {p}")
@@ -122,5 +133,7 @@ jobs:
           test -f analysis/figures/fig4_ablation_and_exits.png
           test -f analysis/figures/fig5_sensitivity.png
           test -f analysis/figures/fig6_scalability.png
+          test -f supplementary/r_survival_crosscheck.json
+          test -f supplementary/r_session_info.txt
       - name: Verify SHA-256 checksum manifest (no regeneration)
         run: python analysis/verify_checksums.py --verify
