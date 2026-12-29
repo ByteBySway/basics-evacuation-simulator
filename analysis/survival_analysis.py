@@ -66,9 +66,13 @@ def kaplan_meier_median_greenwood(
     When S(t) reaches 0 (e.g., all subjects experience the event), the cloglog
     band is undefined (None/NA), NOT [0, 0], matching R survival::survfit
     behavior (lower = NA, upper = NA when surv == 0).
-    Cross-checked against R 4.3.3 / survival 3.5-8 (conf.type='log-log'):
-    pointwise S(t), L(t), U(t) agree within 6.2e-16 across all 106 tested event
-    times, and all four estimable Table IV medians/CIs match identically. Two
+    Cross-checked against R 4.3.3 / survival 3.5-8 (conf.type='log-log') via
+    analysis/crosscheck_r_survival.R and analysis/compare_r_crosscheck.py
+    (results in supplementary/r_survival_crosscheck.json and
+    supplementary/r_session_info.txt): across all 20 cases (8 boundary cases =
+    33 event times + all 12 benchmark curves = 164 event times; 197 total),
+    pointwise S(t), L(t), U(t) agree within 6.106e-16 with 0 NA/None mismatches,
+    and all four estimable Table IV medians/CIs match identically. Two
     summary-table conventions intentionally differ from R's survfit table:
     (1) on an exact flat S(t) == 0.5 plateau, this function returns the left
         endpoint min{t : S(t) <= 0.5} whereas R returns the midpoint

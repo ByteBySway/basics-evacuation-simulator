@@ -1,0 +1,511 @@
+{
+  "r_version": "R version 4.3.3 (2024-02-29)",
+  "survival_package_version": "3.5.8",
+  "python_version": "3.12.16",
+  "r_script": "analysis/crosscheck_r_survival.R",
+  "r_session_info_file": "supplementary/r_session_info.txt",
+  "scope_summary": {
+    "total_cases": 20,
+    "boundary_cases": 8,
+    "benchmark_curves": 12,
+    "benchmark_curves_with_events": 9,
+    "benchmark_curves_zero_events": 3,
+    "pointwise_event_times_total_all_20_cases": 197,
+    "pointwise_event_times_boundary_8_cases": 33,
+    "pointwise_event_times_benchmark_all_12_curves": 164,
+    "pointwise_event_times_5_dynamic_curves": 106
+  },
+  "global_pointwise_agreement": {
+    "na_none_mismatches": 0,
+    "max_abs_diff_surv": 5.551115123125783e-16,
+    "max_abs_diff_lower": 5.551115123125783e-16,
+    "max_abs_diff_upper": 6.106226635438361e-16,
+    "unexpected_summary_mismatches": 0
+  },
+  "intentional_convention_differences": {
+    "exact_half_plateau_midpoint": "When S(t_j) equals exactly 0.5 across a flat plateau before t_{j+1}, kaplan_meier_median_greenwood() returns the right-continuous infimum min{t : S(t) <= 0.5}, whereas R survival::survfit's print table reports the plateau midpoint (t_j + t_{j+1}) / 2. Confidence limits match identically. None of the four estimable Table IV benchmark curves hit an exact S = 0.5 plateau.",
+    "lcl_when_median_not_reached": "When S(t) never drops to 0.5 (median = NR / None), kaplan_meier_median_greenwood() returns ci_low = None, whereas R survival::survfit may still report a finite 0.95LCL (the first time L(t) <= 0.5)."
+  },
+  "cases": [
+    {
+      "case": "below_50pct",
+      "group": "boundary",
+      "n": 5,
+      "events": 2,
+      "event_time_points": 2,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": 50.0,
+        "ci_high": null
+      },
+      "summary_comparison": "documented_convention_lcl_when_median_nr",
+      "pointwise_max_abs_diff": {
+        "surv": 1.1102230246251565e-16,
+        "lower": 3.0531133177191805e-16,
+        "upper": 3.3306690738754696e-16
+      }
+    },
+    {
+      "case": "heavily_censored_past_median",
+      "group": "boundary",
+      "n": 9,
+      "events": 5,
+      "event_time_points": 5,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": 50.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": 50.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 5.551115123125783e-16,
+        "lower": 4.440892098500626e-16,
+        "upper": 5.551115123125783e-16
+      }
+    },
+    {
+      "case": "all_events_ties",
+      "group": "boundary",
+      "n": 6,
+      "events": 6,
+      "event_time_points": 5,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 20.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": 25.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "summary_comparison": "documented_convention_exact_half_plateau_midpoint",
+      "pointwise_max_abs_diff": {
+        "surv": 3.885780586188048e-16,
+        "lower": 1.3877787807814457e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "single_tie_zero_gw",
+      "group": "boundary",
+      "n": 3,
+      "events": 3,
+      "event_time_points": 1,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 10.0,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": 10.0,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "case": "all_events_12",
+      "group": "boundary",
+      "n": 12,
+      "events": 12,
+      "event_time_points": 12,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 60.0,
+        "ci_low": 20.0,
+        "ci_high": 100.0
+      },
+      "r_survfit": {
+        "median": 65.0,
+        "ci_low": 20.0,
+        "ci_high": 100.0
+      },
+      "summary_comparison": "documented_convention_exact_half_plateau_midpoint",
+      "pointwise_max_abs_diff": {
+        "surv": 3.885780586188048e-16,
+        "lower": 3.3306690738754696e-16,
+        "upper": 3.3306690738754696e-16
+      }
+    },
+    {
+      "case": "tied_events_and_censoring",
+      "group": "boundary",
+      "n": 6,
+      "events": 4,
+      "event_time_points": 4,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 30.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": 30.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 3.3306690738754696e-16,
+        "lower": 1.6653345369377348e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "all_censored",
+      "group": "boundary",
+      "n": 3,
+      "events": 0,
+      "event_time_points": 0,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "case": "exact_half_4",
+      "group": "boundary",
+      "n": 4,
+      "events": 4,
+      "event_time_points": 4,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 20.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": 25.0,
+        "ci_low": 10.0,
+        "ci_high": null
+      },
+      "summary_comparison": "documented_convention_exact_half_plateau_midpoint",
+      "pointwise_max_abs_diff": {
+        "surv": 0.0,
+        "lower": 2.498001805406602e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "kv_school_campus__static__t95_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 32,
+      "event_time_points": 19,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 3.3306690738754696e-16,
+        "lower": 4.440892098500626e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "kv_school_campus__static__t100_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 0,
+      "event_time_points": 0,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "case": "kv_school_campus__dynamic__t95_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 88,
+      "event_time_points": 40,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": 78.0,
+        "ci_low": 76.0,
+        "ci_high": 82.0
+      },
+      "r_survfit": {
+        "median": 78.0,
+        "ci_low": 76.0,
+        "ci_high": 82.0
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 2.220446049250313e-16,
+        "lower": 5.551115123125783e-16,
+        "upper": 6.106226635438361e-16
+      }
+    },
+    {
+      "case": "kv_school_campus__dynamic__t100_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 40,
+      "event_time_points": 26,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": 113.0,
+        "ci_high": null
+      },
+      "summary_comparison": "documented_convention_lcl_when_median_nr",
+      "pointwise_max_abs_diff": {
+        "surv": 2.220446049250313e-16,
+        "lower": 5.551115123125783e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "odisha_flood_ward__static__t95_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 7,
+      "event_time_points": 6,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 1.1102230246251565e-16,
+        "lower": 5.551115123125783e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "odisha_flood_ward__static__t100_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 0,
+      "event_time_points": 0,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "case": "odisha_flood_ward__dynamic__t95_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 100,
+      "event_time_points": 14,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 94.0,
+        "ci_low": 93.0,
+        "ci_high": 95.0
+      },
+      "r_survfit": {
+        "median": 94.0,
+        "ci_low": 93.0,
+        "ci_high": 95.0
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 1.1102230246251565e-16,
+        "lower": 4.440892098500626e-16,
+        "upper": 5.551115123125783e-16
+      }
+    },
+    {
+      "case": "odisha_flood_ward__dynamic__t100_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 39,
+      "event_time_points": 18,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 1.1102230246251565e-16,
+        "lower": 4.440892098500626e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "crowd_hall__static__t95_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 33,
+      "event_time_points": 15,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 1.1102230246251565e-16,
+        "lower": 5.551115123125783e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "crowd_hall__static__t100_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 0,
+      "event_time_points": 0,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "r_survfit": {
+        "median": null,
+        "ci_low": null,
+        "ci_high": null
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    },
+    {
+      "case": "crowd_hall__dynamic__t95_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 100,
+      "event_time_points": 12,
+      "ends_at_zero_survival": true,
+      "python": {
+        "median": 83.0,
+        "ci_low": 83.0,
+        "ci_high": 84.0
+      },
+      "r_survfit": {
+        "median": 83.0,
+        "ci_low": 83.0,
+        "ci_high": 84.0
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 5.551115123125783e-17,
+        "lower": 4.440892098500626e-16,
+        "upper": 4.440892098500626e-16
+      }
+    },
+    {
+      "case": "crowd_hall__dynamic__t100_ticks",
+      "group": "benchmark",
+      "n": 100,
+      "events": 93,
+      "event_time_points": 14,
+      "ends_at_zero_survival": false,
+      "python": {
+        "median": 95.0,
+        "ci_low": 94.0,
+        "ci_high": 96.0
+      },
+      "r_survfit": {
+        "median": 95.0,
+        "ci_low": 94.0,
+        "ci_high": 96.0
+      },
+      "summary_comparison": "exact_match",
+      "pointwise_max_abs_diff": {
+        "surv": 1.1102230246251565e-16,
+        "lower": 5.551115123125783e-16,
+        "upper": 4.440892098500626e-16
+      }
+    }
+  ]
+}

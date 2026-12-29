@@ -10,7 +10,9 @@
       "name": "Nayak, Swayangjeet"
     }
   ],
+  "access_right": "open",
   "license": "MIT",
+  "notes": "Single-deposit software+data archive note: Zenodo's legacy .zenodo.json schema permits one top-level license identifier per deposit, so 'MIT' reflects the primary software license (LICENSE). Generated datasets, statistical tables, figures, and supplementary documentation inside this repository are separately licensed under CC-BY-4.0 (DATA_LICENSE). For strict single-license indexing per DOI, authors may optionally deposit the dataset package separately under upload_type='dataset' and license='CC-BY-4.0'.",
   "keywords": [
     "cellular automata",
     "crowd evacuation",
