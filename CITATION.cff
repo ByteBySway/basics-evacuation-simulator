@@ -5,10 +5,10 @@ type: software
 authors:
   - family-names: Kabisatpathy
     given-names: Suryansh
-    affiliation: "Kendriya Vidyalaya Sangathan, Dhenkanal"
+    affiliation: "Kendriya Vidyalaya Sangathan"
   - family-names: Nayak
     given-names: Swayangjeet
-    affiliation: "Kendriya Vidyalaya Sangathan, Dhenkanal"
+    affiliation: "Kendriya Vidyalaya Sangathan"
 repository-code: "https://github.com/Suryansh7174/basics-evacuation-simulator"
 url: "https://basics-app-deploy.vercel.app/"
 abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible synthetic Monte Carlo datasets (4,200 execution rows across 3,425 unique configurations plus 34 synthetic verification rows) and Python/R survival-analysis scripts. In the committed reference benchmark (app/benchmark_results.csv), mean headless per-tick engine compute is 0.343-0.436 ms/tick in dynamic mode (excluding Canvas rendering and browser IPC)."
