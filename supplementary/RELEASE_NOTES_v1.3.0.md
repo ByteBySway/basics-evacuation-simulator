@@ -9,12 +9,12 @@
 
 ### 2. Fair Routing Baselines & Deterministic Scheduled Closures
 - Preserved `legacy_static` (`static`) and added `static_closure_aware`, `replan_on_closure`, and `periodic_zero_weight` (`lambda=0, mu=0`) evaluated on identical paired seeds.
-- On the 3 original scenarios, `static_closure_aware` == `replan_on_closure`; on **Crowd Hall**, `dynamic` (`RMST95 = 77.88t / 38.94s`, `KM med 78.0`) is slower than `periodic_zero_weight` (`73.95t / 36.98s`, `KM med 74.0`), trading `+3.93t` congestion-avoidance detour (`12.38` vs `14.42`) for `99.98%` vs `99.89%` survival.
+- Across the 3 original scenarios, `static_closure_aware` and `replan_on_closure` match bit-for-bit on Odisha Ward, Crowd Hall, and all evacuation/time endpoints (differing by `0.035` max in `congested_agent_ticks_per_agent` on `8/100` KV School seeds, `23.53` vs `23.52`); on **Crowd Hall**, `dynamic` (`RMST95 = 77.88t / 38.94s`, `KM med 78.0`) is slower than `periodic_zero_weight` (`73.95t / 36.98s`, `KM med 74.0`), trading `+3.93t` congestion-avoidance detour (`12.38` vs `14.42`) for `99.98%` vs `99.89%` survival.
 
 ### 3. Post-Fix Unseen Layout Generalisation (`supplementary/PRE_REGISTRATION_v1.3.0.md`)
 - Note on parameter provenance: Table III defaults were hand-calibrated in `v1.0` with no saved tuning log; the universal vector (`lambda=18.0, mu=1.2, k=5`) was selected heuristically in `v1.2.0`. Because `pefCrowd.ts` was updated after initial runs, `v13_unseen_layouts.csv` (`S2`, `M=100`) is labeled **`post_fix_rerun_unseen_3_after_cardinal_step_fix`**.
 - `phc_clinic_fire_test`: `dynamic` (`98.32%` safe, `85.0%` R95, `125.09t`) beats `static_closure_aware` (`66.94%`, `+31.38 pp`), `replan_on_closure` (`93.75%`, `+4.58 pp [3.40, 5.83]`), and `periodic_zero_weight` (`96.56%`, `+1.76 pp [1.35, 2.21]`).
-- `hostel_corridor_fire_test`: `dynamic` (`95.17%` safe, `78.0%` R95, `113.52t`) beats `static_closure_aware` / `replan_on_closure` (`91.97%`), and gains `+1.01 pp [0.79, 1.25]` over `periodic_zero_weight` (`94.16%`) with `+4.79 [-1.17, +12.80]` ticks `RMST95` difference (95% bootstrap CI spans zero; identical `KM med = 75.0` t; Wilcoxon `p = 0.0074`).
+- `hostel_corridor_fire_test`: `dynamic` (`95.17%` safe, `78.0%` R95, `113.52t`) beats `static_closure_aware` / `replan_on_closure` (`91.97%`, `rank_biserial_t95 = +0.534 [0.287, 0.729]`), and gains `+1.01 pp [0.79, 1.25]` over `periodic_zero_weight` (`94.16%`) with `+4.79 [-1.17, +12.80]` ticks mean `RMST95` difference (identical `KM med = 75.0` t, opposite-sign `rank_biserial_t95 = -0.365 [-0.624, -0.110]`, Wilcoxon `p = 0.0074`).
 - `coastal_bazaar_flood_test`: `dynamic` (`100.00%` safe, `100.0%` R95, `83.04t`) beats `static_closure_aware` / `replan_on_closure` (`96.25%`) and `periodic_zero_weight` (`96.62%`) at higher mild congestion (`11.62` vs `10.67`/`10.76`).
 
 ### 4. Walkable-Only Density, Standards (`5/7` Distinct Pass) & JuPedSim `1.4.3`
