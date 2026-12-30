@@ -1,6 +1,6 @@
 # BASICs Reproducibility Guide
 
-This guide documents the software environment, random-seed definitions, dataset schemas, automated CI workflows, and step-by-step execution instructions to reproduce all simulation datasets, survival-analysis statistics (Tables IV and V), and figures (Figures 3-6) for the BASICs evacuation engine.
+This guide documents the software environment, random-seed definitions, dataset schemas, automated CI workflows, and step-by-step execution instructions to reproduce all simulation datasets, survival-analysis statistics (Tables IV-V and `v1.3.0` fair/unseen tables), and figures (Figures 3-7) for the BASICs evacuation engine.
 
 ## 1. Software Dependencies
 
@@ -53,13 +53,17 @@ npm test
 npm run build
 npx tsx scripts/run_synthetic_verification.ts
 ```
-Expected: `27/27` Vitest unit and regression tests pass, single-file production bundle builds cleanly (`dist/index.html`), and regenerated `data/val_cv_synthetic.csv`, `data/val_cv_open_doorway_synthetic.csv`, and `data/val_flood_ca_200ticks.csv` match committed artifacts byte-for-byte (LF-normalized).
+Expected: `29/29` Vitest unit and regression tests pass (`16` in `engine.test.ts`, `13` in `repair_regressions.test.ts`), single-file production bundle builds cleanly (`dist/index.html`), and regenerated `data/val_cv_synthetic.csv`, `data/val_cv_open_doorway_synthetic.csv`, and `data/val_flood_ca_200ticks.csv` match committed artifacts byte-for-byte (LF-normalized).
 
-### Step 2: Regenerate All 4,200 Simulation Records (Optional - CSVs Already Included)
+### Step 2: Regenerate All 4,200 Core Simulation Records + `v1.3.0` Fair/Unseen/Standards Extensions (Optional - CSVs Already Included)
 ```bash
 cd app
 npm run benchmark
 npx tsx scripts/run_supplementary_experiments.ts
+npx tsx scripts/run_v13_experiments.ts
+npx tsx scripts/run_verification_standards.ts
+cd ..
+python validation/jupedsim_compare.py  # requires jupedsim==1.4.3
 ```
 Alternatively, trigger the **Full Clean-Clone Reproduction** workflow manually in GitHub Actions (`.github/workflows/full-reproduction.yml`, `workflow_dispatch`). It runs `analysis/compare_reproduction.py` to compare all deterministic simulation fields separately from host-dependent `mean_stage1_ms`, `mean_stage2_ms`, and `mean_stage3_ms` columns, and uploads a machine-readable `full-reproduction-audit` JSON artifact.
 

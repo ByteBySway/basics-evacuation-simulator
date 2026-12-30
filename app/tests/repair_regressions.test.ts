@@ -20,7 +20,7 @@ import {
   isDiagonalBlockedForHazard,
 } from '../src/engine/geometry.ts';
 import { DynamicRouter } from '../src/engine/dynamicRouter.ts';
-import { stepCrowdAgents } from '../src/engine/pefCrowd.ts';
+import { stepCrowdAgents, updateCrowdDensity } from '../src/engine/pefCrowd.ts';
 import {
   pairedTTestPValue,
   runMonteCarloSimulation,
@@ -368,5 +368,135 @@ describe('BASICs repair & hardening regression tests', () => {
     expect(snap.hazardUnits).toBe('meters');
     expect(snap.maxTicks).toBe(sim.maxTicks);
     expect(snap.completionStatus).toBe(sim.completionStatus);
+  });
+
+  it('distinguishes legacy_static, static_closure_aware, replan_on_closure, periodic_zero_weight, and dynamic policies', () => {
+    const sc = structuredClone(BUNDLED_SCENARIOS[2]); // crowd_hall
+    // Seal East Central Exit cluster at t=0 (59,19) and South-East Exit cluster at tick 2 (59,32)
+    sc.scheduledClosures = [
+      { tick: 0, x: 59, y: 19 },
+      { tick: 2, x: 59, y: 32 },
+    ];
+    sc.maxTicks = 12;
+
+    const legacy = new SimulationInstance(sc, 'static', 7, { routingPolicy: 'legacy_static' });
+    const closureStatic = new SimulationInstance(sc, 'static', 7, {
+      routingPolicy: 'static_closure_aware',
+    });
+    const closureReplan = new SimulationInstance(sc, 'dynamic', 7, {
+      routingPolicy: 'replan_on_closure',
+    });
+    const periodicZero = new SimulationInstance(sc, 'dynamic', 7, {
+      routingPolicy: 'periodic_zero_weight',
+      rerouteInterval: 3,
+    });
+
+    // At t=0, Central Exit (59,19) is closed: legacy_static assigns distance 0 there, others Infinity
+    const centralIdx = 19 * GRID_WIDTH + 59;
+    expect(legacy.staticDistField[centralIdx]).toBe(0);
+    expect(closureStatic.staticDistField[centralIdx]).toBe(Infinity);
+    expect(closureReplan.dynamicDistField[centralIdx]).toBe(Infinity);
+
+    // Advance 3 ticks cleanly: SE Exit closes at tick 2 -> replan_on_closure reroutes on tick 2 only, NOT tick 3
+    const t1Closure = closureReplan.step();
+    const t2Closure = closureReplan.step();
+    const t3Closure = closureReplan.step();
+    expect(t1Closure.reroutedThisTick).toBe(false);
+    expect(t2Closure.reroutedThisTick).toBe(true);
+    expect(t3Closure.reroutedThisTick).toBe(false);
+    expect(closureReplan.dynamicDistField[32 * GRID_WIDTH + 59]).toBe(Infinity);
+
+    // static_closure_aware never recomputes after t=0 (still 0 at SE Exit after tick 2)
+    closureStatic.step();
+    const t2Static = closureStatic.step();
+    expect(t2Static.reroutedThisTick).toBe(false);
+    expect(closureStatic.staticDistField[32 * GRID_WIDTH + 59]).toBe(0);
+
+    // periodic_zero_weight recomputes on schedule tick 3 even without new closure
+    periodicZero.step();
+    periodicZero.step();
+    const t3Zero = periodicZero.step();
+    expect(t3Zero.reroutedThisTick).toBe(true);
+  });
+
+  it('normalizes 3x3 walkable_only density without wall dilution compared to fixed_3x3', () => {
+    const g = blankGrid(CellType.WALL);
+    // Single 1x3 vertical doorway corridor surrounded on E & W by walls -> 3 walkable cells in (10,10)'s 3x3 patch
+    for (let y = 9; y <= 11; y++) {
+      g.cellType[y * GRID_WIDTH + 10] = CellType.FLOOR;
+    }
+    const mkAgent = (id: number, y: number): Agent => ({
+      id,
+      x: 10,
+      y,
+      prevX: 10,
+      prevY: y,
+      speed: 1,
+      moveBudget: 0,
+      reactionDelay: 0,
+      status: 'active',
+      evacuatedAtTick: null,
+      lastStepTick: 0,
+      congested: false,
+    });
+    const agents = [mkAgent(0, 9), mkAgent(1, 10), mkAgent(2, 11)]; // All 3 walkable cells occupied -> true density = 4.0 agents/m^2
+
+    const fixedPeak = updateCrowdDensity(g, agents, 0.5, 'fixed_3x3');
+    const fixedCenter = g.localDensity[10 * GRID_WIDTH + 10];
+    expect(fixedCenter).toBeCloseTo(3 / 2.25, 4); // diluted by 6 wall cells!
+    expect(fixedPeak).toBeCloseTo(3 / 2.25, 4);
+
+    const walkablePeak = updateCrowdDensity(g, agents, 0.5, 'walkable_only');
+    const walkableCenter = g.localDensity[10 * GRID_WIDTH + 10];
+    expect(walkableCenter).toBeCloseTo(3 / (3 * 0.25), 4); // true 4.00 agents/m^2
+    expect(walkablePeak).toBeCloseTo(4.0, 4);
+  });
+
+  it('maintains 1.00 m/s cardinal corridor speed (NIST Verif.2.1) without diagonal zig-zag drift', () => {
+    const g = Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill('#'));
+    for (let y = 18; y <= 21; y++) {
+      for (let x = 2; x <= 54; x++) g[y][x] = '.';
+      g[y][55] = 'E';
+    }
+    const sc = validateScenario({
+      id: 'cardinal_speed_test',
+      name: 'Cardinal Speed Test',
+      subtitle: '2m wide straight corridor',
+      hazardMode: 'fire',
+      width: GRID_WIDTH,
+      height: GRID_HEIGHT,
+      cellSizeMeters: 0.5,
+      tickSeconds: 0.5,
+      defaultAgents: 50,
+      defaultParams: {
+        agentCount: 50,
+        alpha: 0,
+        beta: 0,
+        lambda: 0,
+        mu: 0,
+        hCrit: 0.72,
+        rerouteInterval: 4,
+        rainRate: 0,
+        gamma: 0.08,
+        windX: 0,
+        windY: 0,
+        fireSpreadRate: 0,
+      },
+      layout: g.map((r) => r.join('')),
+      elevation: Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0)),
+      drainageOrFuel: Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0)),
+      initialHazards: [],
+      maxTicks: 100,
+    });
+    const sim = new SimulationInstance(
+      sc,
+      'dynamic',
+      1,
+      { routingPolicy: 'dynamic', densityNormalization: 'walkable_only' },
+      [{ x: 5, y: 19, speed: 1.0, reactionDelay: 0 }]
+    );
+    while (!sim.isStopped) sim.step();
+    expect(sim.agents[0].status).toBe('evacuated');
+    expect(sim.agents[0].evacuatedAtTick).toBe(50); // 25.0 m at 1.0 m/s = 25.0 s (50 ticks)
   });
 });

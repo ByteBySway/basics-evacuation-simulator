@@ -208,6 +208,22 @@ export function validateScenario(raw: unknown): ScenarioDefinition {
     }
   }
 
+  if (obj.scheduledClosures !== undefined) {
+    if (!Array.isArray(obj.scheduledClosures)) {
+      throw new Error('scheduledClosures must be an array.');
+    }
+    for (let i = 0; i < obj.scheduledClosures.length; i++) {
+      const sc = obj.scheduledClosures[i];
+      if (!sc || typeof sc !== 'object') {
+        throw new Error(`scheduledClosures[${i}] must be an object with { tick, x, y }.`);
+      }
+      const rec = sc as Record<string, unknown>;
+      assertFiniteInRange(`scheduledClosures[${i}].tick`, rec.tick, 0, 10000, { integer: true });
+      assertFiniteInRange(`scheduledClosures[${i}].x`, rec.x, 0, GRID_WIDTH - 1, { integer: true });
+      assertFiniteInRange(`scheduledClosures[${i}].y`, rec.y, 0, GRID_HEIGHT - 1, { integer: true });
+    }
+  }
+
   return {
     ...(raw as ScenarioDefinition),
     cellSizeMeters,

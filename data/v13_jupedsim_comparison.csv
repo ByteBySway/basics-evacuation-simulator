@@ -1,0 +1,11 @@
+simulator,scenario_id,trial,seed,agents_total,evacuated_count,safe_evac_rate_pct,t95_seconds,t100_seconds,reached_95,reached_100
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,1,202627,300,300,100.0,120.25,137.45,true,true
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,2,210546,300,298,99.3333,126.7,140.0,true,false
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,3,218465,300,300,100.0,124.6,139.4,true,true
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,4,226384,300,221,73.6667,140.0,140.0,false,false
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,5,234303,300,297,99.0,124.75,140.0,true,false
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,6,242222,300,297,99.0,126.45,140.0,true,false
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,7,250141,300,296,98.6667,127.55,140.0,true,false
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,8,258060,300,300,100.0,123.1,139.65,true,true
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,9,265979,300,300,100.0,122.7,139.0,true,true
+JuPedSim_1.4.3_CollisionFreeSpeed,crowd_hall_zero_hazard,10,273898,300,297,99.0,126.15,140.0,true,false

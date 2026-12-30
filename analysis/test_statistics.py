@@ -195,6 +195,20 @@ class TestStatisticalMethods(unittest.TestCase):
         res_out = sa.tost_equivalence(np.array([100.0] * 10), np.array([98.0] * 10), margin=0.5)
         self.assertEqual(res_out["p_tost"], 1.0)
 
+    def test_rank_biserial_paired(self) -> None:
+        r_pos, lo_pos, hi_pos = sa.rank_biserial_paired(np.array([10, 20, 30, 40]), np.array([1, 2, 3, 4]), B=500, seed=42)
+        self.assertAlmostEqual(r_pos, 1.0)
+        self.assertAlmostEqual(lo_pos, 1.0)
+        self.assertAlmostEqual(hi_pos, 1.0)
+
+        r_neg, _, _ = sa.rank_biserial_paired(np.array([1, 2, 3, 4]), np.array([10, 20, 30, 40]), B=500, seed=42)
+        self.assertAlmostEqual(r_neg, -1.0)
+
+        r_zero, lo_z, hi_z = sa.rank_biserial_paired(np.array([5, 5, 5]), np.array([5, 5, 5]), B=200, seed=42)
+        self.assertAlmostEqual(r_zero, 0.0)
+        self.assertAlmostEqual(lo_z, 0.0)
+        self.assertAlmostEqual(hi_z, 0.0)
+
     def test_r_crosscheck_tolerance_assertion(self) -> None:
         crc.assert_numerical_tolerance(5.6e-16, 5.6e-16, 6.2e-16, tol=crc.TOL)
         with self.assertRaises(AssertionError):
@@ -389,6 +403,13 @@ class TestRepositoryArtifacts(unittest.TestCase):
             0.0,
         )
         self.assertEqual(audit["synthetic_verification"]["flood_ca_200ticks"]["rows"], 22)
+        v13 = audit.get("v13_extensions", {})
+        self.assertEqual(v13["v13_fair_baselines"]["rows"], 1500)
+        self.assertEqual(v13["v13_unseen_layouts"]["rows"], 1500)
+        self.assertEqual(v13["v13_density_ab"]["rows"], 1200)
+        self.assertEqual(v13["v13_verification_standards"]["rows"], 9)
+        self.assertEqual(v13["v13_flow_density"]["rows"], 13)
+        self.assertEqual(v13["v13_jupedsim_comparison"]["rows"], 10)
 
     def test_tables_match_survival_stats_json(self) -> None:
         stats_json = json.loads((ANALYSIS_DIR / "survival_stats.json").read_text(encoding="utf-8"))
@@ -404,6 +425,15 @@ class TestRepositoryArtifacts(unittest.TestCase):
             self.assertAlmostEqual(float(row["rmst95_ticks"]), round(rec["rmst95_ticks"], 1), places=1)
             self.assertAlmostEqual(float(row["r95_pct"]), round(rec["r95_pct"], 1), places=1)
             self.assertEqual(row["censored_95"], f"{rec['censored_95']}/100")
+            self.assertIn("unresolved_mean", rec)
+            self.assertIn("rank_biserial_safe", stats_json["table_iv"][sc]["tests"])
+
+        self.assertIn("v13_unseen_layouts", stats_json)
+        for sc in sa.UNSEEN_SCENARIO_ORDER:
+            self.assertEqual(
+                stats_json["v13_unseen_layouts"][sc]["analysis_tier"],
+                "post_fix_rerun_unseen_3_after_cardinal_step_fix",
+            )
 
         for _, row in t5.iterrows():
             sc = row["scenario_id"]

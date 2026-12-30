@@ -738,6 +738,7 @@ def validate_all(root: Path) -> dict[str, Any]:
     cv_audit = validate_synthetic_cv(root)
     cv_open_audit = validate_synthetic_cv_open_doorway(root)
     flood_audit = validate_synthetic_flood(root)
+    v13_audit = validate_v13_datasets(root)
 
     audit = {
         "total_executed_rows": total_exec,
@@ -764,8 +765,130 @@ def validate_all(root: Path) -> dict[str, Any]:
             "cv_open_doorway_synthetic": cv_open_audit,
             "flood_ca_200ticks": flood_audit,
         },
+        "v13_extensions": v13_audit,
     }
     return audit
+
+
+V13_POLICY_SET = {
+    "legacy_static",
+    "static_closure_aware",
+    "replan_on_closure",
+    "periodic_zero_weight",
+    "dynamic",
+}
+
+
+def _validate_v13_sim_csv(rel_path: str, df: pd.DataFrame, expected_rows: int, scenarios: set[str], policies: set[str], kernels: set[str], expected_seeds: set[int]) -> dict[str, Any]:
+    if len(df) != expected_rows:
+        raise AssertionError(f"{rel_path}: expected {expected_rows} rows, found {len(df)}")
+    req = [
+        "scenario_id", "trial", "seed", "policy", "density_kernel",
+        "agents_total", "evacuated_count", "trapped_count", "unresolved_count", "unresolved_pct",
+        "safe_evac_rate_pct", "t95_ticks", "t95_seconds", "t100_ticks", "t100_seconds",
+        "reached_95", "reached_100", "peak_bottleneck_density_agents_m2",
+        "congested_agent_ticks_per_agent", "reroute_events",
+        "mean_stage1_ms", "mean_stage2_ms", "mean_stage3_ms",
+    ]
+    missing = [c for c in req if c not in df.columns]
+    if missing:
+        raise AssertionError(f"{rel_path}: missing columns {missing}")
+    if df[req].isna().any().any():
+        raise AssertionError(f"{rel_path}: contains NaN values")
+    if set(df["scenario_id"].unique()) != scenarios:
+        raise AssertionError(f"{rel_path}: scenario mismatch {set(df['scenario_id'].unique())} != {scenarios}")
+    if set(df["policy"].unique()) != policies:
+        raise AssertionError(f"{rel_path}: policy mismatch {set(df['policy'].unique())} != {policies}")
+    if set(df["density_kernel"].unique()) != kernels:
+        raise AssertionError(f"{rel_path}: density_kernel mismatch {set(df['density_kernel'].unique())} != {kernels}")
+    if set(df["seed"].astype(int).unique()) != expected_seeds:
+        raise AssertionError(f"{rel_path}: seed set mismatch")
+    evac = df["evacuated_count"].to_numpy(dtype=int)
+    trap = df["trapped_count"].to_numpy(dtype=int)
+    unres = df["unresolved_count"].to_numpy(dtype=int)
+    tot = df["agents_total"].to_numpy(dtype=int)
+    if not np.all(evac + trap + unres == tot):
+        raise AssertionError(f"{rel_path}: E + T + U != agents_total conservation failure")
+    if not np.all((evac >= 0) & (trap >= 0) & (unres >= 0)):
+        raise AssertionError(f"{rel_path}: negative counts found")
+    return {
+        "rows": int(len(df)),
+        "scenarios": sorted(scenarios),
+        "policies": sorted(policies),
+        "kernels": sorted(kernels),
+        "max_unresolved_mean": round(float(unres.mean()), 4),
+    }
+
+
+def validate_v13_datasets(root: Path) -> dict[str, Any]:
+    """Validate optional v1.3.0 extension CSVs when present on disk."""
+    s1 = set(generate_seed_set(202627, 100))
+    s2 = set(generate_seed_set(900001, 100))
+    out: dict[str, Any] = {}
+
+    fb = root / "data" / "v13_fair_baselines.csv"
+    if fb.exists():
+        out["v13_fair_baselines"] = _validate_v13_sim_csv(
+            "data/v13_fair_baselines.csv",
+            pd.read_csv(fb),
+            1500,
+            VALID_SCENARIOS,
+            V13_POLICY_SET,
+            {"walkable_only"},
+            s1,
+        )
+
+    ul = root / "data" / "v13_unseen_layouts.csv"
+    if ul.exists():
+        out["v13_unseen_layouts"] = _validate_v13_sim_csv(
+            "data/v13_unseen_layouts.csv",
+            pd.read_csv(ul),
+            1500,
+            {"phc_clinic_fire_test", "hostel_corridor_fire_test", "coastal_bazaar_flood_test"},
+            V13_POLICY_SET,
+            {"walkable_only"},
+            s2,
+        )
+
+    da = root / "data" / "v13_density_ab.csv"
+    if da.exists():
+        out["v13_density_ab"] = _validate_v13_sim_csv(
+            "data/v13_density_ab.csv",
+            pd.read_csv(da),
+            1200,
+            VALID_SCENARIOS,
+            {"static_closure_aware", "dynamic"},
+            {"fixed_3x3", "walkable_only"},
+            s1,
+        )
+
+    vs = root / "data" / "v13_verification_standards.csv"
+    if vs.exists():
+        dvs = pd.read_csv(vs)
+        if len(dvs) != 9 or dvs.isna().any().any():
+            raise AssertionError("data/v13_verification_standards.csv invalid")
+        out["v13_verification_standards"] = {
+            "rows": int(len(dvs)),
+            "passed": int((dvs["passed"].astype(str).str.lower() == "true").sum()),
+        }
+
+    fd = root / "data" / "v13_flow_density.csv"
+    if fd.exists():
+        dfd = pd.read_csv(fd, keep_default_na=False)
+        if len(dfd) != 13:
+            raise AssertionError("data/v13_flow_density.csv expected 13 rows")
+        out["v13_flow_density"] = {"rows": int(len(dfd))}
+
+    jps = root / "data" / "v13_jupedsim_comparison.csv"
+    bas = root / "data" / "v13_basics_zero_hazard.csv"
+    if jps.exists() and bas.exists():
+        dj = pd.read_csv(jps)
+        db = pd.read_csv(bas)
+        if len(dj) != 10 or len(db) != 10 or set(dj["seed"]) != set(db["seed"]):
+            raise AssertionError("JuPedSim vs BASICs paired comparison seed/row mismatch")
+        out["v13_jupedsim_comparison"] = {"rows": 10}
+
+    return out
 
 
 def main() -> None:

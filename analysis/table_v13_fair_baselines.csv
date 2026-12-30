@@ -1,0 +1,16 @@
+scenario_id,policy,analysis_tier,n,censored_95,r95_pct,r100_pct,rmst95_ticks,rmst95_sec,km_median_95,safe_evac_pct,trapped,unresolved,unresolved_pct,cong_per_ag,reroute_events
+kv_school_campus,legacy_static,exploratory_fair_baselines_original_3,100,65/100,35.0,0.0,209.61,104.81,NR,89.00 +/- 7.13,21.95 +/- 14.20,0.04 +/- 0.20,0.02,23.71,0.0
+kv_school_campus,static_closure_aware,exploratory_fair_baselines_original_3,100,65/100,35.0,0.0,210.59,105.3,NR,89.61 +/- 7.03,20.74 +/- 14.00,0.04 +/- 0.20,0.02,23.53,0.0
+kv_school_campus,replan_on_closure,exploratory_fair_baselines_original_3,100,65/100,35.0,0.0,210.59,105.3,NR,89.61 +/- 7.03,20.74 +/- 14.00,0.04 +/- 0.20,0.02,23.52,0.0
+kv_school_campus,periodic_zero_weight,exploratory_fair_baselines_original_3,100,23/100,77.0,26.0,127.3,63.65,"86.0 [80,93]",96.41 +/- 3.30,7.18 +/- 6.60,0.00 +/- 0.00,0.0,21.48,18.55
+kv_school_campus,dynamic,exploratory_fair_baselines_original_3,100,13/100,87.0,38.0,107.67,53.84,"82.0 [78,92]",97.77 +/- 3.05,4.46 +/- 6.09,0.00 +/- 0.00,0.0,14.82,19.52
+odisha_flood_ward,legacy_static,exploratory_fair_baselines_original_3,100,60/100,40.0,0.0,235.47,117.73,NR,93.28 +/- 3.48,8.76 +/- 4.21,4.69 +/- 3.52,2.35,13.39,0.0
+odisha_flood_ward,static_closure_aware,exploratory_fair_baselines_original_3,100,58/100,42.0,0.0,234.22,117.11,NR,92.97 +/- 3.86,9.60 +/- 4.86,4.47 +/- 3.77,2.23,13.8,0.0
+odisha_flood_ward,replan_on_closure,exploratory_fair_baselines_original_3,100,58/100,42.0,0.0,234.22,117.11,NR,92.97 +/- 3.86,9.60 +/- 4.86,4.47 +/- 3.77,2.23,13.8,0.0
+odisha_flood_ward,periodic_zero_weight,exploratory_fair_baselines_original_3,100,0/100,100.0,0.0,104.2,52.1,"106.0 [105,108]",97.77 +/- 0.89,4.46 +/- 1.77,0.00 +/- 0.00,0.0,8.49,32.06
+odisha_flood_ward,dynamic,exploratory_fair_baselines_original_3,100,0/100,100.0,39.0,88.34,44.17,"88.0 [87,89]",99.53 +/- 0.47,0.94 +/- 0.94,0.00 +/- 0.00,0.0,11.18,19.92
+crowd_hall,legacy_static,exploratory_fair_baselines_original_3,100,53/100,47.0,0.0,187.1,93.55,NR,94.76 +/- 1.63,15.73 +/- 4.90,0.00 +/- 0.00,0.0,14.69,0.0
+crowd_hall,static_closure_aware,exploratory_fair_baselines_original_3,100,42/100,58.0,0.0,165.74,82.87,"94.0 [84,NR]",95.28 +/- 1.79,14.17 +/- 5.37,0.00 +/- 0.00,0.0,14.28,0.0
+crowd_hall,replan_on_closure,exploratory_fair_baselines_original_3,100,42/100,58.0,0.0,165.74,82.87,"94.0 [84,NR]",95.28 +/- 1.79,14.17 +/- 5.37,0.00 +/- 0.00,0.0,14.28,0.0
+crowd_hall,periodic_zero_weight,exploratory_fair_baselines_original_3,100,0/100,100.0,74.0,73.95,36.98,"74.0 [73,74]",99.89 +/- 0.20,0.32 +/- 0.60,0.00 +/- 0.00,0.0,14.42,20.96
+crowd_hall,dynamic,exploratory_fair_baselines_original_3,100,0/100,100.0,96.0,77.88,38.94,"78.0 [77,78]",99.98 +/- 0.09,0.05 +/- 0.26,0.00 +/- 0.00,0.0,12.38,22.09

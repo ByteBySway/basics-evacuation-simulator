@@ -1,13 +1,16 @@
 import {
   Agent,
   CellType,
+  DensityNormalization,
   EvacuationSample,
   GRID_SIZE,
   GRID_WIDTH,
   GridState,
   HazardMode,
   RoutingMode,
+  RoutingPolicy,
   ScenarioDefinition,
+  ScheduledClosure,
   SimulationCompletionStatus,
   SimulationParams,
   StageTelemetry,
@@ -22,6 +25,7 @@ import {
 import {
   countOpenExitCells,
   injectHazardAt,
+  setExitOrDoorOpen,
   stepHazardCA,
   toggleExitAt,
 } from './hazardCA.ts';
@@ -42,6 +46,8 @@ const MAX_CURVE_HISTORY_SAMPLES = 1000;
 export class SimulationInstance {
   readonly scenario: ScenarioDefinition;
   readonly routingMode: RoutingMode;
+  readonly routingPolicy: RoutingPolicy;
+  readonly densityNormalization: DensityNormalization;
   readonly maxTicks: number;
   readonly grid: GridState;
   readonly agents: Agent[];
@@ -55,6 +61,8 @@ export class SimulationInstance {
   private rng: SeededRNG;
   private orderBuffer: Int32Array;
   private dirtyRoute = true;
+  private closureDirty = false;
+  private readonly scheduledClosures: ScheduledClosure[];
 
   tick = 0;
   evacuatedCount = 0;
@@ -75,11 +83,21 @@ export class SimulationInstance {
   ) {
     this.scenario = scenario;
     this.routingMode = routingMode;
-    this.maxTicks = Math.max(1, Math.round(scenario.maxTicks ?? 280));
     this.params = { ...scenario.defaultParams, ...paramsOverride };
+    this.routingPolicy =
+      this.params.routingPolicy ?? (routingMode === 'dynamic' ? 'dynamic' : 'legacy_static');
+    this.densityNormalization = this.params.densityNormalization ?? 'walkable_only';
+    this.maxTicks = Math.max(1, Math.round(scenario.maxTicks ?? 280));
     this.params.agentCount = Math.max(50, Math.min(400, Math.round(this.params.agentCount)));
     this.rng = new SeededRNG(seed);
     this.grid = createGridStateFromScenario(scenario);
+    this.scheduledClosures = scenario.scheduledClosures ?? [];
+
+    for (const sc of this.scheduledClosures) {
+      if (sc.tick === 0) {
+        setExitOrDoorOpen(this.grid, sc.x, sc.y, false);
+      }
+    }
 
     if (forcedIgnitions && forcedIgnitions.length > 0) {
       // Replace initial point hazards with trial-specific ignition points while preserving river inflow
@@ -106,10 +124,10 @@ export class SimulationInstance {
       }
     }
 
-    // Compute baseline static distance field once at t = 0 (lambda = 0, mu = 0, ignoring closed doors/exits & hazards)
+    // Compute t = 0 baseline distance field according to routing policy
     const staticField = this.router.computeField(this.grid, this.params, {
       ignoreDynamicWeights: true,
-      ignoreClosedAndHazard: true,
+      ignoreClosedAndHazard: this.routingPolicy === 'legacy_static',
     });
     this.staticDistField.set(staticField);
 
@@ -139,22 +157,36 @@ export class SimulationInstance {
     const peak0 = updateCrowdDensity(
       this.grid,
       this.agents,
-      this.scenario.cellSizeMeters ?? 0.5
+      this.scenario.cellSizeMeters ?? 0.5,
+      this.densityNormalization
     );
     this.peakBottleneckDensity = peak0;
     const t3Start = nowMs();
-    if (this.routingMode === 'dynamic') {
+    if (this.routingPolicy === 'dynamic') {
       const dyn = this.router.computeField(this.grid, this.params);
       this.dynamicDistField.set(dyn);
+    } else if (
+      this.routingPolicy === 'replan_on_closure' ||
+      this.routingPolicy === 'periodic_zero_weight'
+    ) {
+      const topo = this.router.computeField(this.grid, this.params, {
+        ignoreDynamicWeights: true,
+        ignoreClosedAndHazard: false,
+      });
+      this.dynamicDistField.set(topo);
     } else {
       this.dynamicDistField.set(this.staticDistField);
     }
     const t3Ms = nowMs() - t3Start;
     this.dirtyRoute = false;
 
+    const activeInitField =
+      this.routingPolicy === 'legacy_static' || this.routingPolicy === 'static_closure_aware'
+        ? this.staticDistField
+        : this.dynamicDistField;
     computeCompositePotential(
       this.grid,
-      this.routingMode === 'dynamic' ? this.dynamicDistField : this.staticDistField,
+      activeInitField,
       this.params,
       this.phiField,
       this.routingMode
@@ -221,6 +253,29 @@ export class SimulationInstance {
     return 'active';
   }
 
+  private get usesStaticOnlyField(): boolean {
+    return (
+      this.routingPolicy === 'legacy_static' || this.routingPolicy === 'static_closure_aware'
+    );
+  }
+
+  private recomputeDynamicPolicyField(): number {
+    const t3Start = nowMs();
+    const field =
+      this.routingPolicy === 'dynamic'
+        ? this.router.computeField(this.grid, this.params)
+        : this.router.computeField(this.grid, this.params, {
+            ignoreDynamicWeights: true,
+            ignoreClosedAndHazard: false,
+          });
+    this.dynamicDistField.set(field);
+    return nowMs() - t3Start;
+  }
+
+  get unresolvedCount(): number {
+    return Math.max(0, this.agents.length - this.evacuatedCount - this.trappedCount);
+  }
+
   updateParams(next: Partial<SimulationParams>): void {
     Object.assign(this.params, next);
     this.dirtyRoute = true;
@@ -231,18 +286,15 @@ export class SimulationInstance {
     const changed = injectHazardAt(this.grid, x, y, this.scenario.hazardMode, radius);
     if (changed) {
       this.dirtyRoute = true;
-      if (this.routingMode === 'dynamic') {
-        const t3Start = nowMs();
-        const dyn = this.router.computeField(this.grid, this.params);
-        this.dynamicDistField.set(dyn);
+      if (this.routingPolicy === 'dynamic' || this.routingPolicy === 'periodic_zero_weight') {
+        const t3Ms = this.recomputeDynamicPolicyField();
         computeCompositePotential(
           this.grid,
           this.dynamicDistField,
           this.params,
           this.phiField,
-          'dynamic'
+          this.routingMode
         );
-        const t3Ms = nowMs() - t3Start;
         this.lastTelemetry = {
           ...this.lastTelemetry,
           stage3Ms: t3Ms,
@@ -254,23 +306,21 @@ export class SimulationInstance {
     return changed;
   }
 
-  /** Interactive exit toggle triggers immediate dynamic routing recomputation. */
+  /** Interactive exit toggle triggers immediate closure-aware/dynamic routing recomputation. */
   applyJudgeExitToggle(x: number, y: number): boolean | null {
     const res = toggleExitAt(this.grid, x, y);
     if (res !== null) {
       this.dirtyRoute = true;
-      if (this.routingMode === 'dynamic') {
-        const t3Start = nowMs();
-        const dyn = this.router.computeField(this.grid, this.params);
-        this.dynamicDistField.set(dyn);
+      this.closureDirty = true;
+      if (!this.usesStaticOnlyField) {
+        const t3Ms = this.recomputeDynamicPolicyField();
         computeCompositePotential(
           this.grid,
           this.dynamicDistField,
           this.params,
           this.phiField,
-          'dynamic'
+          this.routingMode
         );
-        const t3Ms = nowMs() - t3Start;
         this.lastTelemetry = {
           ...this.lastTelemetry,
           stage3Ms: t3Ms,
@@ -278,6 +328,7 @@ export class SimulationInstance {
           openExitCells: countOpenExitCells(this.grid),
         };
         this.dirtyRoute = false;
+        this.closureDirty = false;
       } else {
         this.lastTelemetry = {
           ...this.lastTelemetry,
@@ -292,31 +343,41 @@ export class SimulationInstance {
     const tickStart = nowMs();
     this.tick++;
 
+    // Apply deterministic scheduled closures for this tick
+    for (const sc of this.scheduledClosures) {
+      if (sc.tick === this.tick && setExitOrDoorOpen(this.grid, sc.x, sc.y, false)) {
+        this.closureDirty = true;
+        this.dirtyRoute = true;
+      }
+    }
+
     // 1. Hazard Cellular-Automata Update
     const s1Start = nowMs();
     stepHazardCA(this.grid, this.scenario.hazardMode, this.params);
     const stage1Ms = nowMs() - s1Start;
 
-    // 2. Periodically Scheduled Dynamic Routing Recomputation (every k ticks or dirtyRoute)
+    // 2. Policy-Based Routing Recomputation
     let stage3Ms = 0;
     let reroutedThisTick = false;
     const interval = Math.max(1, Math.round(this.params.rerouteInterval));
-    if (
-      this.routingMode === 'dynamic' &&
-      (this.dirtyRoute || this.tick % interval === 0)
-    ) {
-      const s3Start = nowMs();
-      const dyn = this.router.computeField(this.grid, this.params);
-      this.dynamicDistField.set(dyn);
-      stage3Ms = nowMs() - s3Start;
+    const shouldRecompute =
+      this.routingPolicy === 'replan_on_closure'
+        ? this.closureDirty
+        : (this.routingPolicy === 'periodic_zero_weight' || this.routingPolicy === 'dynamic') &&
+          (this.dirtyRoute || this.tick % interval === 0);
+
+    if (shouldRecompute) {
+      stage3Ms = this.recomputeDynamicPolicyField();
       reroutedThisTick = true;
       this.dirtyRoute = false;
+      this.closureDirty = false;
     }
 
     // 3. Composite Potential-Field Calculation + 8-Directional Crowd Movement
     const s2Start = nowMs();
-    const activeExitField =
-      this.routingMode === 'dynamic' ? this.dynamicDistField : this.staticDistField;
+    const activeExitField = this.usesStaticOnlyField
+      ? this.staticDistField
+      : this.dynamicDistField;
     computeCompositePotential(
       this.grid,
       activeExitField,
@@ -342,7 +403,12 @@ export class SimulationInstance {
     this.trappedCount += trappedThisTick;
     this.congestedAgentTicksTotal += congestedCount;
 
-    const currentPeakDensity = updateCrowdDensity(this.grid, this.agents, cellSize);
+    const currentPeakDensity = updateCrowdDensity(
+      this.grid,
+      this.agents,
+      cellSize,
+      this.densityNormalization
+    );
     if (currentPeakDensity > this.peakBottleneckDensity) {
       this.peakBottleneckDensity = currentPeakDensity;
     }

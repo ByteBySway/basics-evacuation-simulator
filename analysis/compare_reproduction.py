@@ -27,17 +27,31 @@ SIMULATION_DATASETS = [
     "data/sweep_crowd_N.csv",
     "data/sweep_lambda_mu.csv",
     "data/val_holdout_seeds.csv",
+    "data/v13_fair_baselines.csv",
+    "data/v13_unseen_layouts.csv",
+    "data/v13_density_ab.csv",
 ]
 
 SYNTHETIC_DATASETS = [
     "data/val_cv_synthetic.csv",
     "data/val_cv_open_doorway_synthetic.csv",
     "data/val_flood_ca_200ticks.csv",
+    "data/v13_verification_standards.csv",
+    "data/v13_flow_density.csv",
+    "data/v13_basics_zero_hazard.csv",
+]
+
+JUPEDSIM_DATASETS = [
+    "data/v13_jupedsim_comparison.csv",
 ]
 
 
 def compare_csv_pair(
-    baseline_path: Path, regen_path: Path, rel_path: str, is_synthetic: bool = False
+    baseline_path: Path,
+    regen_path: Path,
+    rel_path: str,
+    is_synthetic: bool = False,
+    is_external_cpp: bool = False,
 ) -> dict[str, Any]:
     if not baseline_path.exists():
         raise FileNotFoundError(f"Baseline file missing: {baseline_path}")
@@ -84,8 +98,17 @@ def compare_csv_pair(
         if pd.api.types.is_numeric_dtype(s_b) and pd.api.types.is_numeric_dtype(s_n):
             b_num = s_b.to_numpy(dtype=float)
             n_num = s_n.to_numpy(dtype=float)
-            max_diff = float(np.max(np.abs(b_num - n_num))) if len(b_num) else 0.0
-            if not np.allclose(b_num, n_num, rtol=0.0, atol=1e-9):
+            nan_mask_match = bool(np.array_equal(np.isnan(b_num), np.isnan(n_num)))
+            if is_external_cpp:
+                max_diff = float(np.nanmax(np.abs(b_num - n_num))) if not np.all(np.isnan(b_num - n_num)) else 0.0
+                result["timing_summary_ms"][col] = {
+                    "baseline_mean": round(float(np.nanmean(b_num)), 6),
+                    "regenerated_mean": round(float(np.nanmean(n_num)), 6),
+                    "cross_os_max_abs_diff": round(max_diff, 6),
+                }
+                continue
+            max_diff = float(np.nanmax(np.abs(b_num - n_num))) if not np.all(np.isnan(b_num - n_num)) else 0.0
+            if (not nan_mask_match) or (not np.allclose(b_num, n_num, rtol=0.0, atol=1e-9, equal_nan=True)):
                 mismatches.append(f"{col} (max_abs_diff={max_diff:.6g})")
         else:
             b_str = s_b.astype(str).str.strip().tolist()
@@ -114,21 +137,26 @@ def main() -> None:
     parser.add_argument("--baseline-dir", required=True, type=Path)
     parser.add_argument("--repo-root", default=Path(__file__).resolve().parent.parent, type=Path)
     parser.add_argument("--include-simulation", action="store_true")
+    parser.add_argument("--include-jupedsim", action="store_true")
     parser.add_argument("--report-out", type=Path, default=None)
     args = parser.parse_args()
 
-    targets: list[tuple[str, bool]] = [(rel, True) for rel in SYNTHETIC_DATASETS]
+    targets: list[tuple[str, bool, bool]] = [(rel, True, False) for rel in SYNTHETIC_DATASETS]
     if args.include_simulation:
-        targets = [(rel, False) for rel in SIMULATION_DATASETS] + targets
+        targets = [(rel, False, False) for rel in SIMULATION_DATASETS] + targets
+    if args.include_jupedsim:
+        targets = targets + [(rel, True, True) for rel in JUPEDSIM_DATASETS]
 
     comparisons: list[dict[str, Any]] = []
     all_ok = True
-    for rel, is_syn in targets:
+    for rel, is_syn, is_ext in targets:
         base_p = args.baseline_dir / rel
         regen_p = args.repo_root / rel
-        comp = compare_csv_pair(base_p, regen_p, rel, is_synthetic=is_syn)
+        comp = compare_csv_pair(base_p, regen_p, rel, is_synthetic=is_syn, is_external_cpp=is_ext)
         comparisons.append(comp)
         status = "MATCH" if comp["deterministic_match"] else "MISMATCH"
+        if is_ext and comp["deterministic_match"]:
+            status = "SCHEMA+SEED_MATCH (external C++ ABI)"
         print(f"  [{status}] {rel} (rows={comp['rows_regenerated']})")
         if not comp["deterministic_match"]:
             all_ok = False

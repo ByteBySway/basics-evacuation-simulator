@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import math
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -273,6 +274,38 @@ def cohens_dz(xs: np.ndarray, ys: np.ndarray) -> float:
     return float(np.mean(d) / sd) if sd > 1e-12 else 0.0
 
 
+def _rank_biserial_point(d: np.ndarray) -> float:
+    nz = d[np.abs(d) > 1e-12]
+    if len(nz) == 0:
+        return 0.0
+    ranks = stats.rankdata(np.abs(nz), method="average")
+    w_pos = float(np.sum(ranks[nz > 0]))
+    w_neg = float(np.sum(ranks[nz < 0]))
+    total = w_pos + w_neg
+    return float((w_pos - w_neg) / total) if total > 0.0 else 0.0
+
+
+def rank_biserial_paired(
+    xs: np.ndarray, ys: np.ndarray, B: int = 2000, seed: int = BOOTSTRAP_SEED
+) -> tuple[float, float, float]:
+    """
+    Matched-pairs rank-biserial correlation r = (W+ - W-) / (W+ + W-) for (xs - ys),
+    together with a paired percentile-bootstrap 95% CI across run-level pairs.
+    """
+    d = np.asarray(xs, dtype=float) - np.asarray(ys, dtype=float)
+    point = _rank_biserial_point(d)
+    n = len(d)
+    if n == 0 or float(np.max(np.abs(d))) <= 1e-12:
+        return point, point, point
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n, size=(B, n))
+    boot = np.empty(B, dtype=float)
+    for b in range(B):
+        boot[b] = _rank_biserial_point(d[idx[b]])
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    return point, float(lo), float(hi)
+
+
 def tost_equivalence(
     xs: np.ndarray, ys: np.ndarray, margin: float = TOST_MARGIN_PP
 ) -> dict[str, float]:
@@ -365,13 +398,29 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
         d_safe = dyn["safe_evac_rate_pct"].to_numpy(dtype=float)
         s_trap = stat["trapped_count"].to_numpy(dtype=float)
         d_trap = dyn["trapped_count"].to_numpy(dtype=float)
+        s_tot = stat["agents_total"].to_numpy(dtype=float)
+        d_tot = dyn["agents_total"].to_numpy(dtype=float)
+        s_evac = stat["evacuated_count"].to_numpy(dtype=float)
+        d_evac = dyn["evacuated_count"].to_numpy(dtype=float)
+        s_unres = np.maximum(0.0, s_tot - s_evac - s_trap)
+        d_unres = np.maximum(0.0, d_tot - d_evac - d_trap)
+        s_unres_pct = 100.0 * s_unres / s_tot
+        d_unres_pct = 100.0 * d_unres / d_tot
         s_cong = stat["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
         d_cong = dyn["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
         s_rho = stat["peak_bottleneck_density_agents_m2"].to_numpy(dtype=float)
         d_rho = dyn["peak_bottleneck_density_agents_m2"].to_numpy(dtype=float)
 
+        _, pw_safe = wilcoxon_paired(d_safe, s_safe)
         _, pw_trap = wilcoxon_paired(s_trap, d_trap)
         _, pw_cong = wilcoxon_paired(s_cong, d_cong)
+        delta_r95_pp, dr95_lo, dr95_hi = paired_bootstrap_ci(100.0 * (d_r95.astype(float) - s_r95.astype(float)))
+        delta_safe_pp, dsafe_lo, dsafe_hi = paired_bootstrap_ci(d_safe - s_safe)
+        delta_trap_m, dtrap_lo, dtrap_hi = paired_bootstrap_ci(s_trap - d_trap)
+        delta_unres_m, dunres_lo, dunres_hi = paired_bootstrap_ci(s_unres - d_unres)
+        rb_t95, rb_t95_lo, rb_t95_hi = rank_biserial_paired(s_t95, d_t95)
+        rb_safe, rb_safe_lo, rb_safe_hi = rank_biserial_paired(d_safe, s_safe)
+        rb_trap, rb_trap_lo, rb_trap_hi = rank_biserial_paired(s_trap, d_trap)
         rho_diff = s_rho - d_rho
         if float(np.std(rho_diff, ddof=1)) <= 1e-12:
             pt_rho: float | None = None
@@ -385,6 +434,8 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
 
         out[sc] = {
             "n": len(stat),
+            "analysis_tier": "exploratory_tuned_original_3_scenarios",
+            "analysis_unit": "simulation_run (paired Mulberry32 seeds; M=100)",
             "static": {
                 "censored_95": int(np.sum(~s_r95)),
                 "r95_pct": float(np.mean(s_r95) * 100.0),
@@ -397,6 +448,9 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                 "safe_sd": float(np.std(s_safe, ddof=1)),
                 "trap_mean": float(np.mean(s_trap)),
                 "trap_sd": float(np.std(s_trap, ddof=1)),
+                "unresolved_mean": float(np.mean(s_unres)),
+                "unresolved_sd": float(np.std(s_unres, ddof=1)),
+                "unresolved_pct_mean": float(np.mean(s_unres_pct)),
                 "cong_mean": float(np.mean(s_cong)),
                 "peak_rho_mean": float(np.mean(s_rho)),
             },
@@ -413,23 +467,41 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                 "safe_sd": float(np.std(d_safe, ddof=1)),
                 "trap_mean": float(np.mean(d_trap)),
                 "trap_sd": float(np.std(d_trap, ddof=1)),
+                "unresolved_mean": float(np.mean(d_unres)),
+                "unresolved_sd": float(np.std(d_unres, ddof=1)),
+                "unresolved_pct_mean": float(np.mean(d_unres_pct)),
                 "cong_mean": float(np.mean(d_cong)),
                 "peak_rho_mean": float(np.mean(d_rho)),
             },
             "tests": {
                 "mcnemar_r95": mcn95,
                 "mcnemar_r100": mcn100,
+                "delta_r95_pp": delta_r95_pp,
+                "delta_r95_ci95": [dr95_lo, dr95_hi],
                 "delta_rmst95_ticks": delta_rmst,
                 "delta_rmst95_ci95": [ci_lo, ci_hi],
+                "rank_biserial_t95": rb_t95,
+                "rank_biserial_t95_ci95": [rb_t95_lo, rb_t95_hi],
                 "sign_test_t95": sign95,
                 "wilcoxon_p_t95": pw_t95,
                 "wilcoxon_p_t95_scope": "paired restricted/capped endpoint (tau=280 ticks)",
                 "paired_event_order_chi2": eo_chi2,
                 "shapiro_w": float(sw_w),
                 "shapiro_p": float(sw_p),
-                "delta_trap": float(np.mean(s_trap - d_trap)),
+                "delta_safe_pp": delta_safe_pp,
+                "delta_safe_ci95": [dsafe_lo, dsafe_hi],
+                "wilcoxon_p_safe": pw_safe,
+                "dz_safe": cohens_dz(d_safe, s_safe),
+                "rank_biserial_safe": rb_safe,
+                "rank_biserial_safe_ci95": [rb_safe_lo, rb_safe_hi],
+                "delta_trap": delta_trap_m,
+                "delta_trap_ci95": [dtrap_lo, dtrap_hi],
                 "wilcoxon_p_trap": pw_trap,
                 "dz_trap": cohens_dz(s_trap, d_trap),
+                "rank_biserial_trap": rb_trap,
+                "rank_biserial_trap_ci95": [rb_trap_lo, rb_trap_hi],
+                "delta_unresolved": delta_unres_m,
+                "delta_unresolved_ci95": [dunres_lo, dunres_hi],
                 "delta_cong": float(np.mean(s_cong - d_cong)),
                 "wilcoxon_p_cong": pw_cong,
                 "dz_cong": cohens_dz(s_cong, d_cong),
@@ -451,6 +523,7 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                 {
                     "scenario_id": sc,
                     "mode": mode_key,
+                    "analysis_tier": "exploratory",
                     "censored_95": f"{m['censored_95']}/100",
                     "r95_pct": round(m["r95_pct"], 1),
                     "r100_pct": round(m["r100_pct"], 1),
@@ -460,6 +533,8 @@ def analyze_table_iv(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
                     "km_median_95": km_label,
                     "safe_evac_pct": f"{m['safe_mean']:.2f} +/- {m['safe_sd']:.2f}",
                     "trapped": f"{m['trap_mean']:.2f} +/- {m['trap_sd']:.2f}",
+                    "unresolved": f"{m['unresolved_mean']:.2f} +/- {m['unresolved_sd']:.2f}",
+                    "unresolved_pct": round(m["unresolved_pct_mean"], 2),
                     "cong_per_ag": round(m["cong_mean"], 2),
                 }
             )
@@ -546,6 +621,427 @@ def analyze_table_v(df_abl: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]
     return out, pd.DataFrame(rows_for_csv)
 
 
+UNSEEN_SCENARIO_ORDER = [
+    "phc_clinic_fire_test",
+    "hostel_corridor_fire_test",
+    "coastal_bazaar_flood_test",
+]
+
+FAIR_POLICY_ORDER = [
+    "legacy_static",
+    "static_closure_aware",
+    "replan_on_closure",
+    "periodic_zero_weight",
+    "dynamic",
+]
+
+
+def _paired_comparison_block(cand: pd.DataFrame, ref: pd.DataFrame) -> dict[str, Any]:
+    """Run-level paired effect sizes, 95% bootstrap CIs, and non-parametric tests (cand vs ref)."""
+    c_t95 = cand["t95_ticks"].to_numpy(dtype=float)
+    r_t95 = ref["t95_ticks"].to_numpy(dtype=float)
+    c_r95 = parse_bool_series(cand["reached_95"])
+    r_r95 = parse_bool_series(ref["reached_95"])
+    c_safe = cand["safe_evac_rate_pct"].to_numpy(dtype=float)
+    r_safe = ref["safe_evac_rate_pct"].to_numpy(dtype=float)
+    c_trap = cand["trapped_count"].to_numpy(dtype=float)
+    r_trap = ref["trapped_count"].to_numpy(dtype=float)
+    c_unres = cand["unresolved_count"].to_numpy(dtype=float)
+    r_unres = ref["unresolved_count"].to_numpy(dtype=float)
+    c_cong = cand["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
+    r_cong = ref["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
+
+    d_rmst, d_rmst_lo, d_rmst_hi = paired_bootstrap_ci(r_t95 - c_t95)
+    d_r95, d_r95_lo, d_r95_hi = paired_bootstrap_ci(100.0 * (c_r95.astype(float) - r_r95.astype(float)))
+    d_safe, d_safe_lo, d_safe_hi = paired_bootstrap_ci(c_safe - r_safe)
+    d_trap, d_trap_lo, d_trap_hi = paired_bootstrap_ci(r_trap - c_trap)
+    d_unres, d_unres_lo, d_unres_hi = paired_bootstrap_ci(r_unres - c_unres)
+    d_cong, d_cong_lo, d_cong_hi = paired_bootstrap_ci(r_cong - c_cong)
+
+    rb_t95, rb_t95_lo, rb_t95_hi = rank_biserial_paired(r_t95, c_t95)
+    rb_safe, rb_safe_lo, rb_safe_hi = rank_biserial_paired(c_safe, r_safe)
+    rb_trap, rb_trap_lo, rb_trap_hi = rank_biserial_paired(r_trap, c_trap)
+
+    _, p_t95 = wilcoxon_paired(r_t95, c_t95)
+    _, p_safe = wilcoxon_paired(c_safe, r_safe)
+    _, p_trap = wilcoxon_paired(r_trap, c_trap)
+    _, p_cong = wilcoxon_paired(r_cong, c_cong)
+    mcn = exact_mcnemar(r_r95, c_r95)
+
+    return {
+        "n_pairs": int(len(cand)),
+        "delta_rmst95_ticks_ref_minus_cand": d_rmst,
+        "delta_rmst95_ci95": [d_rmst_lo, d_rmst_hi],
+        "delta_r95_pp_cand_minus_ref": d_r95,
+        "delta_r95_ci95": [d_r95_lo, d_r95_hi],
+        "delta_safe_pp_cand_minus_ref": d_safe,
+        "delta_safe_ci95": [d_safe_lo, d_safe_hi],
+        "delta_trap_ref_minus_cand": d_trap,
+        "delta_trap_ci95": [d_trap_lo, d_trap_hi],
+        "delta_unresolved_ref_minus_cand": d_unres,
+        "delta_unresolved_ci95": [d_unres_lo, d_unres_hi],
+        "delta_cong_ref_minus_cand": d_cong,
+        "delta_cong_ci95": [d_cong_lo, d_cong_hi],
+        "dz_t95": cohens_dz(r_t95, c_t95),
+        "dz_safe": cohens_dz(c_safe, r_safe),
+        "dz_trap": cohens_dz(r_trap, c_trap),
+        "rank_biserial_t95": rb_t95,
+        "rank_biserial_t95_ci95": [rb_t95_lo, rb_t95_hi],
+        "rank_biserial_safe": rb_safe,
+        "rank_biserial_safe_ci95": [rb_safe_lo, rb_safe_hi],
+        "rank_biserial_trap": rb_trap,
+        "rank_biserial_trap_ci95": [rb_trap_lo, rb_trap_hi],
+        "wilcoxon_p_t95": p_t95,
+        "wilcoxon_p_safe": p_safe,
+        "wilcoxon_p_trap": p_trap,
+        "wilcoxon_p_cong": p_cong,
+        "mcnemar_r95": mcn,
+    }
+
+
+def analyze_policy_suite(
+    df: pd.DataFrame,
+    scenario_order: list[str],
+    analysis_tier: str,
+    holm_primary: bool = False,
+) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Summarize 5 routing policies on paired seeds and compute run-level effect sizes vs fair baselines."""
+    out: dict[str, Any] = {}
+    rows: list[dict[str, Any]] = []
+
+    raw_p_dyn_vs_sca_safe: list[float] = []
+    raw_p_dyn_vs_sca_t95: list[float] = []
+    raw_p_dyn_vs_pzw_safe: list[float] = []
+    raw_p_dyn_vs_pzw_t95: list[float] = []
+
+    for sc in scenario_order:
+        sub = df[df["scenario_id"] == sc]
+        by_pol = {pol: sub[sub["policy"] == pol].sort_values("seed") for pol in FAIR_POLICY_ORDER}
+        ref_sca = by_pol["static_closure_aware"]
+        for pol in FAIR_POLICY_ORDER:
+            assert np.array_equal(by_pol[pol]["seed"].to_numpy(), ref_sca["seed"].to_numpy()), (
+                f"Seed mismatch for {sc}/{pol}"
+            )
+
+        sc_rec: dict[str, Any] = {
+            "analysis_tier": analysis_tier,
+            "analysis_unit": f"simulation_run (paired Mulberry32 seeds; M={len(ref_sca)})",
+            "policies": {},
+            "vs_static_closure_aware": {},
+        }
+        for pol in FAIR_POLICY_ORDER:
+            d = by_pol[pol]
+            t95 = d["t95_ticks"].to_numpy(dtype=float)
+            t100 = d["t100_ticks"].to_numpy(dtype=float)
+            r95 = parse_bool_series(d["reached_95"])
+            r100 = parse_bool_series(d["reached_100"])
+            safe = d["safe_evac_rate_pct"].to_numpy(dtype=float)
+            trap = d["trapped_count"].to_numpy(dtype=float)
+            unres = d["unresolved_count"].to_numpy(dtype=float)
+            unres_pct = d["unresolved_pct"].to_numpy(dtype=float)
+            cong = d["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
+            rer = d["reroute_events"].to_numpy(dtype=float)
+            rm95, rm95_sd = rmst(t95)
+            rm100, _ = rmst(t100)
+            km95 = kaplan_meier_median_greenwood(t95, r95)
+
+            sc_rec["policies"][pol] = {
+                "n": int(len(d)),
+                "censored_95": int(np.sum(~r95)),
+                "r95_pct": float(np.mean(r95) * 100.0),
+                "r100_pct": float(np.mean(r100) * 100.0),
+                "rmst95_ticks": rm95,
+                "rmst95_sd": rm95_sd,
+                "rmst95_sec": rm95 * 0.5,
+                "rmst100_ticks": rm100,
+                "km_median_95": km95,
+                "safe_mean": float(np.mean(safe)),
+                "safe_sd": float(np.std(safe, ddof=1)),
+                "trap_mean": float(np.mean(trap)),
+                "trap_sd": float(np.std(trap, ddof=1)),
+                "unresolved_mean": float(np.mean(unres)),
+                "unresolved_sd": float(np.std(unres, ddof=1)),
+                "unresolved_pct_mean": float(np.mean(unres_pct)),
+                "cong_mean": float(np.mean(cong)),
+                "reroute_events_mean": float(np.mean(rer)),
+            }
+
+            if km95["median"] is None:
+                km_lbl = "NR"
+            else:
+                lo_s = "NA" if km95["ci_low"] is None else f"{km95['ci_low']:.0f}"
+                hi_s = "NR" if km95["ci_high"] is None else f"{km95['ci_high']:.0f}"
+                km_lbl = f"{km95['median']:.1f} [{lo_s},{hi_s}]"
+
+            rows.append(
+                {
+                    "scenario_id": sc,
+                    "policy": pol,
+                    "analysis_tier": analysis_tier,
+                    "n": int(len(d)),
+                    "censored_95": f"{int(np.sum(~r95))}/{len(d)}",
+                    "r95_pct": round(float(np.mean(r95) * 100.0), 1),
+                    "r100_pct": round(float(np.mean(r100) * 100.0), 1),
+                    "rmst95_ticks": round(rm95, 2),
+                    "rmst95_sec": round(rm95 * 0.5, 2),
+                    "km_median_95": km_lbl,
+                    "safe_evac_pct": f"{float(np.mean(safe)):.2f} +/- {float(np.std(safe, ddof=1)):.2f}",
+                    "trapped": f"{float(np.mean(trap)):.2f} +/- {float(np.std(trap, ddof=1)):.2f}",
+                    "unresolved": f"{float(np.mean(unres)):.2f} +/- {float(np.std(unres, ddof=1)):.2f}",
+                    "unresolved_pct": round(float(np.mean(unres_pct)), 2),
+                    "cong_per_ag": round(float(np.mean(cong)), 2),
+                    "reroute_events": round(float(np.mean(rer)), 2),
+                }
+            )
+
+            if pol != "static_closure_aware":
+                sc_rec["vs_static_closure_aware"][pol] = _paired_comparison_block(by_pol[pol], ref_sca)
+
+        sc_rec["dynamic_vs_periodic_zero_weight"] = _paired_comparison_block(
+            by_pol["dynamic"], by_pol["periodic_zero_weight"]
+        )
+        sc_rec["dynamic_vs_replan_on_closure"] = _paired_comparison_block(
+            by_pol["dynamic"], by_pol["replan_on_closure"]
+        )
+
+        raw_p_dyn_vs_sca_safe.append(sc_rec["vs_static_closure_aware"]["dynamic"]["wilcoxon_p_safe"])
+        raw_p_dyn_vs_sca_t95.append(sc_rec["vs_static_closure_aware"]["dynamic"]["wilcoxon_p_t95"])
+        raw_p_dyn_vs_pzw_safe.append(sc_rec["dynamic_vs_periodic_zero_weight"]["wilcoxon_p_safe"])
+        raw_p_dyn_vs_pzw_t95.append(sc_rec["dynamic_vs_periodic_zero_weight"]["wilcoxon_p_t95"])
+        out[sc] = sc_rec
+
+    if holm_primary:
+        h_sca_safe = holm_bonferroni(raw_p_dyn_vs_sca_safe)
+        h_sca_t95 = holm_bonferroni(raw_p_dyn_vs_sca_t95)
+        h_pzw_safe = holm_bonferroni(raw_p_dyn_vs_pzw_safe)
+        h_pzw_t95 = holm_bonferroni(raw_p_dyn_vs_pzw_t95)
+        for idx, sc in enumerate(scenario_order):
+            out[sc]["holm_primary_unseen"] = {
+                "holm_p_dynamic_vs_static_closure_aware_safe": h_sca_safe[idx],
+                "holm_p_dynamic_vs_static_closure_aware_t95": h_sca_t95[idx],
+                "holm_p_dynamic_vs_periodic_zero_weight_safe": h_pzw_safe[idx],
+                "holm_p_dynamic_vs_periodic_zero_weight_t95": h_pzw_t95[idx],
+            }
+
+    return out, pd.DataFrame(rows)
+
+
+def analyze_density_ab(df: pd.DataFrame) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Compare fixed_3x3 vs walkable_only density kernel normalization across paired seeds."""
+    out: dict[str, Any] = {}
+    rows: list[dict[str, Any]] = []
+    for sc in SCENARIO_ORDER:
+        out[sc] = {}
+        for pol in ("static_closure_aware", "dynamic"):
+            f3 = df[(df["scenario_id"] == sc) & (df["policy"] == pol) & (df["density_kernel"] == "fixed_3x3")].sort_values("seed")
+            wk = df[(df["scenario_id"] == sc) & (df["policy"] == pol) & (df["density_kernel"] == "walkable_only")].sort_values("seed")
+            assert np.array_equal(f3["seed"].to_numpy(), wk["seed"].to_numpy()), f"Density AB seed mismatch {sc}/{pol}"
+
+            d_t95, t95_lo, t95_hi = paired_bootstrap_ci(
+                wk["t95_ticks"].to_numpy(dtype=float) - f3["t95_ticks"].to_numpy(dtype=float)
+            )
+            d_safe, s_lo, s_hi = paired_bootstrap_ci(
+                wk["safe_evac_rate_pct"].to_numpy(dtype=float) - f3["safe_evac_rate_pct"].to_numpy(dtype=float)
+            )
+            d_rho, r_lo, r_hi = paired_bootstrap_ci(
+                wk["peak_bottleneck_density_agents_m2"].to_numpy(dtype=float)
+                - f3["peak_bottleneck_density_agents_m2"].to_numpy(dtype=float)
+            )
+            d_cong, c_lo, c_hi = paired_bootstrap_ci(
+                wk["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
+                - f3["congested_agent_ticks_per_agent"].to_numpy(dtype=float)
+            )
+            _, p_t95 = wilcoxon_paired(wk["t95_ticks"], f3["t95_ticks"])
+            _, p_safe = wilcoxon_paired(wk["safe_evac_rate_pct"], f3["safe_evac_rate_pct"])
+            _, p_cong = wilcoxon_paired(wk["congested_agent_ticks_per_agent"], f3["congested_agent_ticks_per_agent"])
+
+            out[sc][pol] = {
+                "fixed_3x3": {
+                    "rmst95_ticks": float(f3["t95_ticks"].mean()),
+                    "safe_mean": float(f3["safe_evac_rate_pct"].mean()),
+                    "peak_rho_mean": float(f3["peak_bottleneck_density_agents_m2"].mean()),
+                    "cong_mean": float(f3["congested_agent_ticks_per_agent"].mean()),
+                },
+                "walkable_only": {
+                    "rmst95_ticks": float(wk["t95_ticks"].mean()),
+                    "safe_mean": float(wk["safe_evac_rate_pct"].mean()),
+                    "peak_rho_mean": float(wk["peak_bottleneck_density_agents_m2"].mean()),
+                    "cong_mean": float(wk["congested_agent_ticks_per_agent"].mean()),
+                },
+                "delta_walkable_minus_fixed": {
+                    "delta_rmst95_ticks": d_t95,
+                    "delta_rmst95_ci95": [t95_lo, t95_hi],
+                    "delta_safe_pp": d_safe,
+                    "delta_safe_ci95": [s_lo, s_hi],
+                    "delta_peak_rho": d_rho,
+                    "delta_peak_rho_ci95": [r_lo, r_hi],
+                    "delta_cong": d_cong,
+                    "delta_cong_ci95": [c_lo, c_hi],
+                    "wilcoxon_p_t95": p_t95,
+                    "wilcoxon_p_safe": p_safe,
+                    "wilcoxon_p_cong": p_cong,
+                },
+            }
+            rows.append(
+                {
+                    "scenario_id": sc,
+                    "policy": pol,
+                    "fixed_rmst95": round(float(f3["t95_ticks"].mean()), 2),
+                    "walkable_rmst95": round(float(wk["t95_ticks"].mean()), 2),
+                    "delta_rmst95": round(d_t95, 2),
+                    "fixed_safe_pct": round(float(f3["safe_evac_rate_pct"].mean()), 3),
+                    "walkable_safe_pct": round(float(wk["safe_evac_rate_pct"].mean()), 3),
+                    "delta_safe_pp": round(d_safe, 3),
+                    "fixed_peak_rho": round(float(f3["peak_bottleneck_density_agents_m2"].mean()), 3),
+                    "walkable_peak_rho": round(float(wk["peak_bottleneck_density_agents_m2"].mean()), 3),
+                    "fixed_cong": round(float(f3["congested_agent_ticks_per_agent"].mean()), 2),
+                    "walkable_cong": round(float(wk["congested_agent_ticks_per_agent"].mean()), 2),
+                    "delta_cong": round(d_cong, 2),
+                }
+            )
+    return out, pd.DataFrame(rows)
+
+
+def analyze_v13_external(root: Path) -> dict[str, Any]:
+    """Summarize NIST/IMO verification checks, Weidmann/Seyfried flow-density comparison, and JuPedSim comparison."""
+    res: dict[str, Any] = {}
+    ver_p = root / "data" / "v13_verification_standards.csv"
+    if ver_p.exists():
+        dv = pd.read_csv(ver_p)
+        passed = dv["passed"].astype(str).str.lower() == "true"
+        by_distinct = dv.assign(_passed=passed).groupby("distinct_test_id", sort=False)["_passed"].all()
+        res["verification_standards"] = {
+            "rows_total": int(len(dv)),
+            "distinct_tests_total": int(len(by_distinct)),
+            "distinct_tests_passed": int(by_distinct.sum()),
+            "distinct_tests_failed": int((~by_distinct).sum()),
+            "distinct_test_pass_map": {str(k): bool(v) for k, v in by_distinct.items()},
+            "tests": dv.to_dict(orient="records"),
+        }
+
+    fd_p = root / "data" / "v13_flow_density.csv"
+    if fd_p.exists():
+        dfd = pd.read_csv(fd_p)
+        cor = dfd[dfd["experiment_type"] == "corridor_fd"]
+        bn = dfd[dfd["experiment_type"] == "bottleneck_width"]
+        res["flow_density_comparison"] = {
+            "corridor_rows": int(len(cor)),
+            "corridor_basics_speed_range_m_s": [
+                float(cor["measured_speed_m_per_s"].min()),
+                float(cor["measured_speed_m_per_s"].max()),
+            ],
+            "corridor_weidmann_speed_range_m_s": [
+                float(cor["weidmann_speed_m_per_s"].min()),
+                float(cor["weidmann_speed_m_per_s"].max()),
+            ],
+            "corridor_basics_js_range_p_s_m": [
+                float(cor["measured_specific_flow_p_per_s_m"].min()),
+                float(cor["measured_specific_flow_p_per_s_m"].max()),
+            ],
+            "corridor_weidmann_js_range_p_s_m": [
+                float(cor["weidmann_specific_flow_p_per_s_m"].min()),
+                float(cor["weidmann_specific_flow_p_per_s_m"].max()),
+            ],
+            "bottleneck_rows": int(len(bn)),
+            "bottleneck_basics_flow_range_p_s": [
+                float(bn["measured_flow_p_per_s"].min()),
+                float(bn["measured_flow_p_per_s"].max()),
+            ],
+            "bottleneck_seyfried_19w_range_p_s": [
+                float(bn["seyfried_linear_19w_p_per_s"].min()),
+                float(bn["seyfried_linear_19w_p_per_s"].max()),
+            ],
+        }
+
+    jps_p = root / "data" / "v13_jupedsim_comparison.csv"
+    bas_p = root / "data" / "v13_basics_zero_hazard.csv"
+    if jps_p.exists() and bas_p.exists():
+        dj = pd.read_csv(jps_p).sort_values("seed")
+        db = pd.read_csv(bas_p).sort_values("seed")
+        if np.array_equal(dj["seed"].to_numpy(), db["seed"].to_numpy()):
+            d_t95, t95_lo, t95_hi = paired_bootstrap_ci(
+                dj["t95_seconds"].to_numpy(dtype=float) - db["t95_seconds"].to_numpy(dtype=float)
+            )
+            res["jupedsim_zero_hazard_comparison"] = {
+                "scenario": "crowd_hall_zero_hazard (300 agents, 140 s horizon)",
+                "n_pairs": int(len(dj)),
+                "basics": {
+                    "mean_t95_s": float(db["t95_seconds"].mean()),
+                    "mean_t100_s": float(db["t100_seconds"].mean()),
+                    "mean_safe_pct": float(db["safe_evac_rate_pct"].mean()),
+                    "min_safe_pct": float(db["safe_evac_rate_pct"].min()),
+                },
+                "jupedsim_1_4_3": {
+                    "mean_t95_s": float(dj["t95_seconds"].mean()),
+                    "mean_t100_s": float(dj["t100_seconds"].mean()),
+                    "mean_safe_pct": float(dj["safe_evac_rate_pct"].mean()),
+                    "min_safe_pct": float(dj["safe_evac_rate_pct"].min()),
+                },
+                "delta_t95_jps_minus_basics_s": d_t95,
+                "delta_t95_ci95_s": [t95_lo, t95_hi],
+                "t95_ratio_jps_over_basics": float(dj["t95_seconds"].mean() / db["t95_seconds"].mean()),
+            }
+    return res
+
+
+# Exact frozen snapshot from tag v1.2.0 (commit addcffd64117d25382d4475f8731b5ef1411d4aa)
+V120_TABLE_IV_CSV = """scenario_id,mode,censored_95,r95_pct,r100_pct,rmst95_ticks,rmst95_sec,rmst100_ticks,km_median_95,safe_evac_pct,trapped,cong_per_ag
+kv_school_campus,static,68/100,32.0,0.0,215.6,107.8,280.0,NR,89.07 +/- 6.93,21.82 +/- 13.81,23.04
+kv_school_campus,dynamic,12/100,88.0,40.0,102.8,51.4,203.7,"78.0 [76,82]",97.81 +/- 2.98,4.39 +/- 5.96,15.73
+odisha_flood_ward,static,93/100,7.0,0.0,272.1,136.1,280.0,NR,89.66 +/- 4.09,12.92 +/- 5.70,16.82
+odisha_flood_ward,dynamic,0/100,100.0,39.0,94.0,47.0,212.6,"94.0 [93,95]",99.54 +/- 0.45,0.92 +/- 0.91,10.15
+crowd_hall,static,67/100,33.0,0.0,216.1,108.0,280.0,NR,94.43 +/- 1.76,16.70 +/- 5.29,15.61
+crowd_hall,dynamic,0/100,100.0,93.0,83.5,41.7,107.9,"83.0 [83,84]",99.95 +/- 0.25,0.14 +/- 0.75,13.65
+"""
+
+
+def compare_v12_vs_v13_table_iv(root: Path, df_new_t4: pd.DataFrame) -> tuple[list[dict[str, Any]], pd.DataFrame]:
+    """Compare frozen v1.2.0 (commit addcffd, fixed_3x3) Table IV baseline against v1.3.0 (walkable_only)."""
+    df_old = pd.read_csv(StringIO(V120_TABLE_IV_CSV))
+    merged = pd.merge(df_old, df_new_t4, on=["scenario_id", "mode"], suffixes=("_v120", "_v130"))
+    rows: list[dict[str, Any]] = []
+    for _, r in merged.iterrows():
+        s_old = float(str(r["safe_evac_pct_v120"]).split(" ")[0])
+        s_new = float(str(r["safe_evac_pct_v130"]).split(" ")[0])
+        t_old = float(str(r["trapped_v120"]).split(" ")[0])
+        t_new = float(str(r["trapped_v130"]).split(" ")[0])
+        rows.append(
+            {
+                "scenario_id": r["scenario_id"],
+                "mode": r["mode"],
+                "r95_v120": float(r["r95_pct_v120"]),
+                "r95_v130": float(r["r95_pct_v130"]),
+                "delta_r95_pp": round(float(r["r95_pct_v130"]) - float(r["r95_pct_v120"]), 1),
+                "rmst95_v120": float(r["rmst95_ticks_v120"]),
+                "rmst95_v130": float(r["rmst95_ticks_v130"]),
+                "delta_rmst95_ticks": round(float(r["rmst95_ticks_v130"]) - float(r["rmst95_ticks_v120"]), 1),
+                "safe_pct_v120": s_old,
+                "safe_pct_v130": s_new,
+                "delta_safe_pp": round(s_new - s_old, 2),
+                "trapped_v120": t_old,
+                "trapped_v130": t_new,
+                "delta_trapped": round(t_new - t_old, 2),
+                "cong_v120": float(r["cong_per_ag_v120"]),
+                "cong_v130": float(r["cong_per_ag_v130"]),
+                "delta_cong": round(float(r["cong_per_ag_v130"]) - float(r["cong_per_ag_v120"]), 2),
+            }
+        )
+    return rows, pd.DataFrame(rows)
+
+
+def _canonicalize_json_floats(obj: Any) -> Any:
+    """Normalize IEEE-754 15th/16th-digit BLAS/libm ULP variance across OSes to 12 sig figs."""
+    if isinstance(obj, float):
+        if obj == 0.0:
+            return 0.0
+        return float(f"{obj:.12g}")
+    if isinstance(obj, dict):
+        return {k: _canonicalize_json_floats(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_canonicalize_json_floats(v) for v in obj]
+    return obj
+
+
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     bench_path = root / "app" / "benchmark_results.csv"
@@ -554,8 +1050,11 @@ def main() -> None:
     df_bench = pd.read_csv(bench_path)
     table_iv_stats, table_iv_df = analyze_table_iv(df_bench)
 
-    summary: dict[str, Any] = {"table_iv": table_iv_stats}
-    print("=== TABLE IV: Primary Paired-Seed Benchmark (M=100, tau=280t=140s) ===")
+    summary: dict[str, Any] = {
+        "unit_of_analysis": "simulation_run (paired Mulberry32 seeds; no agent-level pooling)",
+        "table_iv": table_iv_stats,
+    }
+    print("=== TABLE IV: Primary Paired-Seed Benchmark (Exploratory / Tuned-3, M=100, tau=280t=140s) ===")
     print(table_iv_df.to_string(index=False))
     table_iv_df.to_csv(root / "analysis" / "table_iv.csv", index=False)
 
@@ -578,6 +1077,7 @@ def main() -> None:
             du = sub[sub["mode"] == "dynamic_universal"].sort_values("seed")
             mcn = exact_mcnemar(parse_bool_series(sp["reached_95"]), parse_bool_series(dt["reached_95"]))
             hold_summary[sc] = {
+                "analysis_tier": "exploratory_heldout_seeds_on_original_3_layouts",
                 "static_pef_r95": float(np.mean(parse_bool_series(sp["reached_95"])) * 100),
                 "dynamic_tuned_r95": float(np.mean(parse_bool_series(dt["reached_95"])) * 100),
                 "dynamic_universal_r95": float(np.mean(parse_bool_series(du["reached_95"])) * 100),
@@ -588,6 +1088,53 @@ def main() -> None:
             }
         summary["holdout_s2"] = hold_summary
 
+    fair_path = root / "data" / "v13_fair_baselines.csv"
+    if fair_path.exists():
+        df_fair = pd.read_csv(fair_path)
+        fair_stats, fair_df = analyze_policy_suite(
+            df_fair, SCENARIO_ORDER, analysis_tier="exploratory_fair_baselines_original_3"
+        )
+        summary["v13_fair_baselines"] = fair_stats
+        fair_df.to_csv(root / "analysis" / "table_v13_fair_baselines.csv", index=False)
+        print("\n=== v1.3.0 FAIR BASELINES (Original 3 Scenarios + Scheduled Closures, M=100) ===")
+        print(fair_df.to_string(index=False))
+
+    unseen_path = root / "data" / "v13_unseen_layouts.csv"
+    if unseen_path.exists():
+        df_unseen = pd.read_csv(unseen_path)
+        unseen_stats, unseen_df = analyze_policy_suite(
+            df_unseen,
+            UNSEEN_SCENARIO_ORDER,
+            analysis_tier="post_fix_rerun_unseen_3_after_cardinal_step_fix",
+            holm_primary=True,
+        )
+        summary["v13_unseen_layouts"] = unseen_stats
+        unseen_df.to_csv(root / "analysis" / "table_v13_unseen_layouts.csv", index=False)
+        print("\n=== v1.3.0 POST-FIX UNSEEN TEST LAYOUTS (Rerun After Cardinal-Step Fix, S2, M=100) ===")
+        print(unseen_df.to_string(index=False))
+
+    dens_path = root / "data" / "v13_density_ab.csv"
+    if dens_path.exists():
+        df_dens = pd.read_csv(dens_path)
+        dens_stats, dens_df = analyze_density_ab(df_dens)
+        summary["v13_density_ab"] = dens_stats
+        dens_df.to_csv(root / "analysis" / "table_v13_density_ab.csv", index=False)
+        print("\n=== v1.3.0 DENSITY KERNEL A/B (fixed_3x3 vs walkable_only, M=100) ===")
+        print(dens_df.to_string(index=False))
+
+    ext_stats = analyze_v13_external(root)
+    if ext_stats:
+        summary["v13_external_and_standards"] = ext_stats
+
+    v12_diff = compare_v12_vs_v13_table_iv(root, table_iv_df)
+    if v12_diff is not None:
+        diff_rows, diff_df = v12_diff
+        summary["v12_vs_v13_table_iv_diff"] = diff_rows
+        diff_df.to_csv(root / "analysis" / "table_v12_vs_v13_diff.csv", index=False)
+        print("\n=== OLD (v1.2.0 fixed_3x3) vs NEW (v1.3.0 walkable_only) TABLE IV DELTAS ===")
+        print(diff_df.to_string(index=False))
+
+    summary = _canonicalize_json_floats(summary)
     out_json = root / "analysis" / "survival_stats.json"
     out_json.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"\nSaved full statistical summary -> {out_json}")

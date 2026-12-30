@@ -266,32 +266,25 @@ export function injectHazardAt(
   return changed;
 }
 
-/**
- * Interactive override: Tapping any EXIT or SHELTER cell closes or reopens the entire
- * contiguous exit/shelter cluster immediately. Returns new open state or null if not an exit/door.
- */
-export function toggleExitAt(grid: GridState, cx: number, cy: number): boolean | null {
-  if (!inBounds(cx, cy)) return null;
+function resolveExitOrDoorTarget(grid: GridState, cx: number, cy: number): number {
+  if (!inBounds(cx, cy)) return -1;
   const idx = cy * GRID_WIDTH + cx;
-
-  let targetIdx = -1;
   if (isEvacuationSink(grid.cellType[idx]) || grid.cellType[idx] === CellType.DOOR) {
-    targetIdx = idx;
-  } else {
-    for (const { dx, dy } of NEIGHBORS) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (!inBounds(nx, ny)) continue;
-      const nIdx = ny * GRID_WIDTH + nx;
-      if (isEvacuationSink(grid.cellType[nIdx])) {
-        targetIdx = nIdx;
-        break;
-      }
+    return idx;
+  }
+  for (const { dx, dy } of NEIGHBORS) {
+    const nx = cx + dx;
+    const ny = cy + dy;
+    if (!inBounds(nx, ny)) continue;
+    const nIdx = ny * GRID_WIDTH + nx;
+    if (isEvacuationSink(grid.cellType[nIdx])) {
+      return nIdx;
     }
   }
-  if (targetIdx === -1) return null;
+  return -1;
+}
 
-  const newOpen = grid.exitOpen[targetIdx] === 1 ? 0 : 1;
+function applyExitOrDoorClusterState(grid: GridState, targetIdx: number, newOpen: 0 | 1): void {
   const groupId = grid.exitGroupId[targetIdx];
   if (groupId >= 0) {
     for (let i = 0; i < GRID_SIZE; i++) {
@@ -302,6 +295,36 @@ export function toggleExitAt(grid: GridState, cx: number, cy: number): boolean |
   } else {
     grid.exitOpen[targetIdx] = newOpen;
   }
+}
+
+/**
+ * Deterministically sets an EXIT, SHELTER, or DOOR (and its contiguous exit cluster)
+ * open or closed. Returns true only when at least one cell changed state.
+ */
+export function setExitOrDoorOpen(
+  grid: GridState,
+  cx: number,
+  cy: number,
+  open: boolean
+): boolean {
+  const targetIdx = resolveExitOrDoorTarget(grid, cx, cy);
+  if (targetIdx === -1) return false;
+  const newOpen: 0 | 1 = open ? 1 : 0;
+  if (grid.exitOpen[targetIdx] === newOpen) return false;
+  applyExitOrDoorClusterState(grid, targetIdx, newOpen);
+  return true;
+}
+
+/**
+ * Interactive override: Tapping any EXIT or SHELTER cell closes or reopens the entire
+ * contiguous exit/shelter cluster immediately. Returns new open state or null if not an exit/door.
+ */
+export function toggleExitAt(grid: GridState, cx: number, cy: number): boolean | null {
+  const targetIdx = resolveExitOrDoorTarget(grid, cx, cy);
+  if (targetIdx === -1) return null;
+
+  const newOpen: 0 | 1 = grid.exitOpen[targetIdx] === 1 ? 0 : 1;
+  applyExitOrDoorClusterState(grid, targetIdx, newOpen);
   return newOpen === 1;
 }
 

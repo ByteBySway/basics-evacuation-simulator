@@ -1,7 +1,7 @@
-scenario_id,mode,censored_95,r95_pct,r100_pct,rmst95_ticks,rmst95_sec,rmst100_ticks,km_median_95,safe_evac_pct,trapped,cong_per_ag
-kv_school_campus,static,68/100,32.0,0.0,215.6,107.8,280.0,NR,89.07 +/- 6.93,21.82 +/- 13.81,23.04
-kv_school_campus,dynamic,12/100,88.0,40.0,102.8,51.4,203.7,"78.0 [76,82]",97.81 +/- 2.98,4.39 +/- 5.96,15.73
-odisha_flood_ward,static,93/100,7.0,0.0,272.1,136.1,280.0,NR,89.66 +/- 4.09,12.92 +/- 5.70,16.82
-odisha_flood_ward,dynamic,0/100,100.0,39.0,94.0,47.0,212.6,"94.0 [93,95]",99.54 +/- 0.45,0.92 +/- 0.91,10.15
-crowd_hall,static,67/100,33.0,0.0,216.1,108.0,280.0,NR,94.43 +/- 1.76,16.70 +/- 5.29,15.61
-crowd_hall,dynamic,0/100,100.0,93.0,83.5,41.7,107.9,"83.0 [83,84]",99.95 +/- 0.25,0.14 +/- 0.75,13.65
+scenario_id,mode,analysis_tier,censored_95,r95_pct,r100_pct,rmst95_ticks,rmst95_sec,rmst100_ticks,km_median_95,safe_evac_pct,trapped,unresolved,unresolved_pct,cong_per_ag
+kv_school_campus,static,exploratory,65/100,35.0,0.0,209.6,104.8,280.0,NR,89.00 +/- 7.13,21.95 +/- 14.20,0.04 +/- 0.20,0.02,23.71
+kv_school_campus,dynamic,exploratory,13/100,87.0,38.0,107.7,53.8,207.6,"82.0 [78,92]",97.77 +/- 3.05,4.46 +/- 6.09,0.00 +/- 0.00,0.0,14.82
+odisha_flood_ward,static,exploratory,60/100,40.0,0.0,235.5,117.7,280.0,NR,93.28 +/- 3.48,8.76 +/- 4.21,4.69 +/- 3.52,2.35,13.39
+odisha_flood_ward,dynamic,exploratory,0/100,100.0,39.0,88.3,44.2,210.6,"88.0 [87,89]",99.53 +/- 0.47,0.94 +/- 0.94,0.00 +/- 0.00,0.0,11.18
+crowd_hall,static,exploratory,53/100,47.0,0.0,187.1,93.5,280.0,NR,94.76 +/- 1.63,15.73 +/- 4.90,0.00 +/- 0.00,0.0,14.69
+crowd_hall,dynamic,exploratory,0/100,100.0,96.0,77.9,38.9,96.1,"78.0 [77,78]",99.98 +/- 0.09,0.05 +/- 0.26,0.00 +/- 0.00,0.0,12.38
