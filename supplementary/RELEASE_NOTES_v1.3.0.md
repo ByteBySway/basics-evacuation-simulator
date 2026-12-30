@@ -27,5 +27,6 @@
 - **NIST TN 1822 & IMO MSC.1/Circ.1533 (adapted to building grids):** passes diagonal isotropy (`1.010 m/s`), corner rounding (`20/20`, `0` violations), response delay (`early = 0, 10/10`), and component availability (`Verif.4.1`), while **failing** cardinal single-agent speed (`0.877 m/s` vs `1.00 m/s`), unthrottled 1 m bottleneck flow (`6.250 p/s` vs `<= 1.33 p/s`), and exit-halving ratio (`1.07x` vs `~2x`).
 - **Published Fundamental Diagram & External Tool:** corridor specific flow (`1.76-1.91 p/s/m`) and bottleneck scaling (`1.62-5.97 p/s`) exceed Weidmann (`0.98-1.16 p/s/m`) and Seyfried (`0.95-4.75 p/s`), and BASICs clears zero-hazard Crowd Hall `3.09x` faster than `JuPedSim 1.4.3` (`40.90 s` vs `126.22 s`), confirming uncalibrated discrete CA discharge limits.
 
-### 5. Explicit Model Limits
+### 5. Explicit Model Limits & Verified Reproducibility
 - Fire intensity `h in [0, 1]` is dimensionless; dynamic routing uses snapshots without hazard forecasting; and synthetic simulator outputs provide no life-safety egress certification.
+- Re-verified against pinned **R `4.3.3` / `survival 3.5-8`** across `20` cases / `200` event-time points (`max |diff| = 6.661e-16 <= 1e-12`, `0` `NA`/`None` mismatches), `29/29` Vitest tests, `21/21` Python unit/validator tests, and `31/31` SHA-256 checksums on branch `feat/v1.3.0-fair-validation`.
