@@ -1026,6 +1026,19 @@ def compare_v12_vs_v13_table_iv(root: Path, df_new_t4: pd.DataFrame) -> tuple[li
     return rows, pd.DataFrame(rows)
 
 
+def _canonicalize_json_floats(obj: Any) -> Any:
+    """Normalize IEEE-754 15th/16th-digit BLAS/libm ULP variance across OSes to 12 sig figs."""
+    if isinstance(obj, float):
+        if obj == 0.0:
+            return 0.0
+        return float(f"{obj:.12g}")
+    if isinstance(obj, dict):
+        return {k: _canonicalize_json_floats(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_canonicalize_json_floats(v) for v in obj]
+    return obj
+
+
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     bench_path = root / "app" / "benchmark_results.csv"
@@ -1115,6 +1128,7 @@ def main() -> None:
         print("\n=== OLD (v1.2.0 fixed_3x3) vs NEW (v1.3.0 walkable_only) TABLE IV DELTAS ===")
         print(diff_df.to_string(index=False))
 
+    summary = _canonicalize_json_floats(summary)
     out_json = root / "analysis" / "survival_stats.json"
     out_json.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"\nSaved full statistical summary -> {out_json}")
