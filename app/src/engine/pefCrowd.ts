@@ -1,6 +1,7 @@
 import {
   Agent,
   CellType,
+  DensityNormalization,
   GRID_HEIGHT,
   GRID_WIDTH,
   GridState,
@@ -19,14 +20,16 @@ import {
 } from './geometry.ts';
 
 /**
- * Recomputes grid.crowdCount and 3x3 fixed-kernel smoothed density rho(i,j,t) in agents/m^2.
- * Always divides by A = 9 * cellSizeMeters^2 (2.25 m^2 at 0.5 m cells), including patches
- * adjacent to walls or grid boundaries, matching the published manuscript definition.
+ * Recomputes grid.crowdCount and 3x3 smoothed density rho(i,j,t) in agents/m^2.
+ * Under 'walkable_only' (default in v1.3.0), divides by the area of walkable cells in the
+ * 3x3 neighborhood so wall cells do not dilute crowding next to doorway walls or borders.
+ * Under 'fixed_3x3' (v1.2.0 legacy), divides unconditionally by 9 * cellSizeMeters^2 (2.25 m^2).
  */
 export function updateCrowdDensity(
   grid: GridState,
   agents: Agent[],
-  cellSizeMeters = 0.5
+  cellSizeMeters = 0.5,
+  normalization: DensityNormalization = 'walkable_only'
 ): number {
   const { cellType, crowdCount, localDensity, congestionHeat } = grid;
   crowdCount.fill(0);
@@ -39,7 +42,8 @@ export function updateCrowdDensity(
     congestionHeat[idx] = Math.min(1, congestionHeat[idx] + 0.015);
   }
 
-  const areaM2 = 9 * cellSizeMeters * cellSizeMeters;
+  const cellAreaM2 = cellSizeMeters * cellSizeMeters;
+  const fixedAreaM2 = 9 * cellAreaM2;
   let peakDensity = 0;
   for (let y = 0; y < GRID_HEIGHT; y++) {
     for (let x = 0; x < GRID_WIDTH; x++) {
@@ -50,6 +54,7 @@ export function updateCrowdDensity(
       }
 
       let agentSum = 0;
+      let walkableCells = 0;
       for (let dy = -1; dy <= 1; dy++) {
         const ny = y + dy;
         if (ny < 0 || ny >= GRID_HEIGHT) continue;
@@ -60,11 +65,14 @@ export function updateCrowdDensity(
           const nIdx = nRow + nx;
           if (cellType[nIdx] !== CellType.WALL) {
             agentSum += crowdCount[nIdx];
+            walkableCells++;
           }
         }
       }
 
-      const rho = areaM2 > 0 ? agentSum / areaM2 : 0;
+      const denomM2 =
+        normalization === 'walkable_only' ? walkableCells * cellAreaM2 : fixedAreaM2;
+      const rho = denomM2 > 0 ? agentSum / denomM2 : 0;
       localDensity[idx] = rho;
       if (crowdCount[idx] > 0 && rho > peakDensity) {
         peakDensity = rho;
@@ -104,7 +112,8 @@ export function computeCompositePotential(
         outPhi[idx] = Infinity;
         continue;
       }
-      if (routingMode === 'dynamic' && isEvacuationSink(type) && exitOpen[idx] === 0) {
+      const policy = params.routingPolicy ?? (routingMode === 'dynamic' ? 'dynamic' : 'legacy_static');
+      if (policy !== 'legacy_static' && isEvacuationSink(type) && exitOpen[idx] === 0) {
         outPhi[idx] = Infinity;
         continue;
       }

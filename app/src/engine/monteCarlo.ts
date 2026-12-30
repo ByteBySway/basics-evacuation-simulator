@@ -282,6 +282,7 @@ function runSingleModeTrial(
     agentsTotal: totalAgents,
     evacuatedCount: sim.evacuatedCount,
     trappedCount: sim.trappedCount,
+    unresolvedCount: Math.max(0, totalAgents - sim.evacuatedCount - sim.trappedCount),
     safeEvacRatePct: safeRate,
     t95Ticks,
     t100Ticks,

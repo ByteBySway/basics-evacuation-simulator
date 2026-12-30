@@ -18,7 +18,22 @@ export type HazardMode = 'flood' | 'fire';
 
 export type RoutingMode = 'static' | 'dynamic';
 
+export type RoutingPolicy =
+  | 'legacy_static'
+  | 'static_closure_aware'
+  | 'replan_on_closure'
+  | 'periodic_zero_weight'
+  | 'dynamic';
+
+export type DensityNormalization = 'fixed_3x3' | 'walkable_only';
+
 export type AblationModeKey = 'static' | 'hazard_only' | 'crowd_only' | 'dynamic';
+
+export interface ScheduledClosure {
+  tick: number;
+  x: number;
+  y: number;
+}
 
 export type AgentStatus = 'active' | 'evacuated' | 'trapped';
 
@@ -43,6 +58,8 @@ export interface SimulationParams {
   windX: number;            // Fire wind vector x component [-1, 1]
   windY: number;            // Fire wind vector y component [-1, 1]
   fireSpreadRate: number;   // Fire spread base coefficient
+  routingPolicy?: RoutingPolicy;
+  densityNormalization?: DensityNormalization;
 }
 
 export interface ScenarioDefinition {
@@ -62,6 +79,7 @@ export interface ScenarioDefinition {
   initialHazards: HazardPoint[]; // intensity: [0,1] for fire, depth in meters [0,2.5] for flood
   inflowEdges?: HazardPoint[]; // Persistent inflow boundary cells (rate in m/tick for flood)
   ignitionZones?: { x: number; y: number }[]; // Valid Monte Carlo ignition candidates
+  scheduledClosures?: ScheduledClosure[]; // Deterministic mid-run doorway/exit closures
   maxTicks?: number;
 }
 
@@ -134,6 +152,7 @@ export interface TrialResult {
   agentsTotal: number;
   evacuatedCount: number;
   trappedCount: number;
+  unresolvedCount?: number;
   safeEvacRatePct: number;
   t95Ticks: number;
   t100Ticks: number;
