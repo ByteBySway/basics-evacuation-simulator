@@ -5,10 +5,12 @@
   "description": "Offline-first, zero-backend evacuation simulation engine, synthetic benchmark datasets (4,200 core simulation execution records + 4,200 v1.3.0 fair-baseline/unseen-layout/density-A-B runs + 34 synthetic + verification/flow/JuPedSim comparison CSVs), and Python/R survival-analysis and figure-reproduction scripts. Mean headless per-tick engine compute in the committed reference benchmark (app/benchmark_results.csv) is hardware-dependent (excludes rendering and browser IPC). Dual-licensed: software source code is licensed under MIT (LICENSE); generated datasets, tables, figures, and supplementary documentation are licensed under CC-BY-4.0 (DATA_LICENSE); third-party video libraries/fonts are documented in video/assets/THIRD_PARTY_LICENSES.md. Copyright (c) 2026 Suryansh Kabisatpathy and Swayangjeet Nayak.",
   "creators": [
     {
-      "name": "Kabisatpathy, Suryansh"
+      "name": "Kabisatpathy, Suryansh",
+      "affiliation": "Kendriya Vidyalaya Sangathan, Dhenkanal"
     },
     {
-      "name": "Nayak, Swayangjeet"
+      "name": "Nayak, Swayangjeet",
+      "affiliation": "Kendriya Vidyalaya Sangathan, Dhenkanal"
     }
   ],
   "access_right": "open",
