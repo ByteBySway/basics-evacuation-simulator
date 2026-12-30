@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Suryansh7174/basics-evacuation-simulator/actions/workflows/ci.yml"><img src="https://github.com/Suryansh7174/basics-evacuation-simulator/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://doi.org/10.5281/zenodo.25763471"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25763471.svg" alt="DOI" /></a>
+  <a href="https://doi.org/10.5281/zenodo.25763470"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25763470.svg" alt="DOI" /></a>
   <img src="https://img.shields.io/badge/TypeScript_5.7-161b22?style=flat-square&logo=typescript&logoColor=c9a66b" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_19-161b22?style=flat-square&logo=react&logoColor=c9a66b" alt="React" />
   <img src="https://img.shields.io/badge/Vite_6-161b22?style=flat-square&logo=vite&logoColor=c9a66b" alt="Vite" />
