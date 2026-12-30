@@ -377,5 +377,72 @@
       "max_wall_seepage_m": 0.0,
       "note": "Closed-boundary hydrostatic conservation check only (zero rain, zero exits). Does not constitute external shallow-water hydrodynamic solver validation."
     }
+  },
+  "v13_extensions": {
+    "v13_fair_baselines": {
+      "rows": 1500,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "policies": [
+        "dynamic",
+        "legacy_static",
+        "periodic_zero_weight",
+        "replan_on_closure",
+        "static_closure_aware"
+      ],
+      "kernels": [
+        "walkable_only"
+      ],
+      "max_unresolved_mean": 1.4227
+    },
+    "v13_unseen_layouts": {
+      "rows": 1500,
+      "scenarios": [
+        "coastal_bazaar_flood_test",
+        "hostel_corridor_fire_test",
+        "phc_clinic_fire_test"
+      ],
+      "policies": [
+        "dynamic",
+        "legacy_static",
+        "periodic_zero_weight",
+        "replan_on_closure",
+        "static_closure_aware"
+      ],
+      "kernels": [
+        "walkable_only"
+      ],
+      "max_unresolved_mean": 2.3787
+    },
+    "v13_density_ab": {
+      "rows": 1200,
+      "scenarios": [
+        "crowd_hall",
+        "kv_school_campus",
+        "odisha_flood_ward"
+      ],
+      "policies": [
+        "dynamic",
+        "static_closure_aware"
+      ],
+      "kernels": [
+        "fixed_3x3",
+        "walkable_only"
+      ],
+      "max_unresolved_mean": 1.1358
+    },
+    "v13_verification_standards": {
+      "rows": 9,
+      "passed": 6
+    },
+    "v13_flow_density": {
+      "rows": 13
+    },
+    "v13_jupedsim_comparison": {
+      "rows": 10
+    }
   }
 }

@@ -1,0 +1,11 @@
+simulator,scenario_id,trial,seed,agents_total,evacuated_count,safe_evac_rate_pct,t95_seconds,t100_seconds,reached_95,reached_100
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,1,202627,300,300,100.0000,41.00,48.00,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,2,210546,300,300,100.0000,41.00,47.00,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,3,218465,300,300,100.0000,41.50,44.50,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,4,226384,300,300,100.0000,41.50,48.00,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,5,234303,300,300,100.0000,40.00,49.00,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,6,242222,300,300,100.0000,39.50,47.00,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,7,250141,300,300,100.0000,40.00,47.50,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,8,258060,300,300,100.0000,42.50,46.00,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,9,265979,300,300,100.0000,41.50,46.50,true,true
+BASICs_v1.3.0_DiscreteCA_Dynamic,crowd_hall_zero_hazard,10,273898,300,300,100.0000,40.50,49.00,true,true

@@ -296,6 +296,107 @@ def plot_fig6(df_n: pd.DataFrame, out_dir: Path) -> None:
     plt.close(fig)
 
 
+def plot_fig7(
+    df_fair: pd.DataFrame,
+    df_unseen: pd.DataFrame,
+    df_fd: pd.DataFrame,
+    df_jps: pd.DataFrame,
+    df_bas: pd.DataFrame,
+    out_dir: Path,
+) -> None:
+    fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.0))
+    policies = [
+        "legacy_static",
+        "static_closure_aware",
+        "replan_on_closure",
+        "periodic_zero_weight",
+        "dynamic",
+    ]
+    pol_labels = ["Legacy Stat", "Clos-Aware Stat", "Replan-Clos", "Per. (λ=μ=0)", "Dynamic"]
+    pol_colors = ["#9aa0a6", "#5f6368", "#1f77b4", "#ff7f0e", "#0b8043"]
+
+    # (a) Original 3 scenarios: fair baselines Safe %
+    ax = axes[0, 0]
+    x = np.arange(len(SCENARIO_ORDER))
+    w = 0.15
+    for i, (pol, lbl, col) in enumerate(zip(policies, pol_labels, pol_colors)):
+        vals = [
+            df_fair[(df_fair["scenario_id"] == sc) & (df_fair["policy"] == pol)]["safe_evac_rate_pct"].mean()
+            for sc in SCENARIO_ORDER
+        ]
+        ax.bar(x + (i - 2) * w, vals, width=w, color=col, label=lbl)
+    ax.set_xticks(x)
+    ax.set_xticklabels([SCENARIO_SHORT[s] for s in SCENARIO_ORDER])
+    ax.set_ylim(80, 102)
+    ax.set_ylabel("Mean Safe Evacuated (%)")
+    ax.set_title("(a) Fair Baselines on Original 3 Scenarios")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend(fontsize=7, loc="lower right")
+
+    # (b) Unseen confirmatory test scenarios: Safe %
+    unseen_order = ["phc_clinic_fire_test", "hostel_corridor_fire_test", "coastal_bazaar_flood_test"]
+    unseen_short = {
+        "phc_clinic_fire_test": "PHC Clinic\n(Closure+Fire)",
+        "hostel_corridor_fire_test": "Hostel\n(Closure+Fire)",
+        "coastal_bazaar_flood_test": "Coastal Bazaar\n(Flood)",
+    }
+    ax = axes[0, 1]
+    xu = np.arange(len(unseen_order))
+    for i, (pol, lbl, col) in enumerate(zip(policies, pol_labels, pol_colors)):
+        vals = [
+            df_unseen[(df_unseen["scenario_id"] == sc) & (df_unseen["policy"] == pol)]["safe_evac_rate_pct"].mean()
+            for sc in unseen_order
+        ]
+        ax.bar(xu + (i - 2) * w, vals, width=w, color=col, label=lbl)
+    ax.set_xticks(xu)
+    ax.set_xticklabels([unseen_short[s] for s in unseen_order])
+    ax.set_ylim(60, 103)
+    ax.set_ylabel("Mean Safe Evacuated (%)")
+    ax.set_title("(b) Confirmatory Pre-Registered Unseen Layouts (S2)")
+    ax.grid(axis="y", alpha=0.3)
+
+    # (c) Flow-Density vs Weidmann & Seyfried
+    ax = axes[1, 0]
+    cor = df_fd[df_fd["experiment_type"] == "corridor_fd"].sort_values("measured_density_agents_m2")
+    ax.plot(
+        cor["measured_density_agents_m2"],
+        cor["measured_specific_flow_p_per_s_m"],
+        "o-",
+        color="#d62728",
+        label="BASICs Corridor Js (unthrottled)",
+    )
+    ax.plot(
+        cor["measured_density_agents_m2"],
+        cor["weidmann_specific_flow_p_per_s_m"],
+        "s--",
+        color="#1f77b4",
+        label="Weidmann (1993) Reference Js",
+    )
+    ax.set_xlabel(r"Measured Density $\rho$ (agents/m$^2$)")
+    ax.set_ylabel("Specific Flow $J_s$ (p/s/m)")
+    ax.set_title("(c) Fundamental Flow-Density vs. Weidmann (1993)")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+
+    # (d) Head-to-head Zero-Hazard Crowd Hall: BASICs vs JuPedSim 1.4.3
+    ax = axes[1, 1]
+    paired = pd.merge(df_bas, df_jps, on="seed", suffixes=("_bas", "_jps")).sort_values("trial_bas")
+    trials = np.arange(1, len(paired) + 1)
+    ax.plot(trials, paired["t95_seconds_bas"], "o-", color="#0b8043", label="BASICs v1.3.0 (mean 40.9 s)")
+    ax.plot(trials, paired["t95_seconds_jps"], "s-", color="#6a1b9a", label="JuPedSim 1.4.3 CFS (mean 126.2 s)")
+    ax.axhline(140.0, linestyle=":", color="#555555", label="Horizon cap (140 s)")
+    ax.set_xlabel("Matched Seed Index")
+    ax.set_ylabel(r"$T_{95}$ Clearance Time (s)")
+    ax.set_title(r"(d) Crowd Hall Zero-Hazard: BASICs vs. JuPedSim")
+    ax.set_ylim(0, 150)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8, loc="center right")
+
+    fig.tight_layout()
+    fig.savefig(out_dir / "fig7_v13_fair_validation.png")
+    plt.close(fig)
+
+
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     out_dir = root / "analysis" / "figures"
@@ -316,6 +417,21 @@ def main() -> None:
     n_path = root / "data" / "sweep_crowd_N.csv"
     if n_path.exists():
         plot_fig6(pd.read_csv(n_path), out_dir)
+
+    fair_p = root / "data" / "v13_fair_baselines.csv"
+    unseen_p = root / "data" / "v13_unseen_layouts.csv"
+    fd_p = root / "data" / "v13_flow_density.csv"
+    jps_p = root / "data" / "v13_jupedsim_comparison.csv"
+    bas_p = root / "data" / "v13_basics_zero_hazard.csv"
+    if all(p.exists() for p in (fair_p, unseen_p, fd_p, jps_p, bas_p)):
+        plot_fig7(
+            pd.read_csv(fair_p),
+            pd.read_csv(unseen_p),
+            pd.read_csv(fd_p),
+            pd.read_csv(jps_p),
+            pd.read_csv(bas_p),
+            out_dir,
+        )
 
     print(f"Generated figures in {out_dir}")
 
