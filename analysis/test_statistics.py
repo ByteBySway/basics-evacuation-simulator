@@ -432,7 +432,7 @@ class TestRepositoryArtifacts(unittest.TestCase):
         for sc in sa.UNSEEN_SCENARIO_ORDER:
             self.assertEqual(
                 stats_json["v13_unseen_layouts"][sc]["analysis_tier"],
-                "confirmatory_pre_registered_unseen_3",
+                "post_fix_rerun_unseen_3_after_cardinal_step_fix",
             )
 
         for _, row in t5.iterrows():

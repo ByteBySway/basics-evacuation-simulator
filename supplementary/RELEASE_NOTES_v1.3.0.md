@@ -1,32 +1,23 @@
-# Release Notes Draft: BASICs v1.3.0 — Fair Closure-Aware Baselines, Pre-Registered Unseen Layouts & Standards Validation
+# Release Notes Draft: BASICs v1.3.0 — Fair Closure-Aware Baselines, Cardinal-Step Fix, Unseen Layouts & Standards Validation
 
 > **Status:** Draft only — staged on `feat/v1.3.0-fair-validation`. Tagged `v1.2.0` (`addcffd`) and Zenodo DOI `10.5281/zenodo.25763471` remain untouched until maintainer review and approval.
 
 ## Summary of Methodological Improvements Over v1.2.0
 
-### 1. Fair Routing Baselines & Deterministic Scheduled Closures
-- Preserved `legacy_static` (`static`) for backward traceability while adding four fair comparative baselines in `types.ts`, `pefCrowd.ts`, and `simulation.ts`:
-  - `static_closure_aware`: respects `t = 0` door/exit closures and `h >= hCrit` hazards with no mid-run replanning.
-  - `replan_on_closure`: `lambda = 0, mu = 0`, replanning only when door/exit closures change (`scheduledClosures` / live toggle).
-  - `periodic_zero_weight`: `lambda = 0, mu = 0`, periodic `k`-tick replanning around closed exits and lethal hazards without graded `(lambda, mu)` weights.
-  - `dynamic`: periodic `k`-tick weighted Dijkstra (`lambda, mu`) + closure triggers.
-- Clarified default scenario `rerouteInterval` (`k = 5` ticks / `2.5 s` for KV School, Odisha Ward, and all unseen `v1.3.0` test layouts; `k = 4` ticks / `2.0 s` for Crowd Hall).
+### 1. Cardinal Step-Efficiency Fix (`pefCrowd.ts`)
+- Fixed neighbor potential scoring to rank candidates by potential descent per unit step distance `(curPhi - nPhi) / stepDist` so equal-`nPhi` diagonal zig-zags (`sqrt(2)` budget cost for `1` cell axial advance) do not slow straight-corridor travel from `1.000 m/s` to `0.877 m/s`. Verified with a TDD regression test (`30/30` Vitest tests).
 
-### 2. Pre-Registered Generalisation on Unseen Layouts (`supplementary/PRE_REGISTRATION_v1.3.0.md`)
-- Froze universal parameters (`alpha = 7.5, beta = 0.55, lambda = 18.0, mu = 1.2, hCrit = 0.70, k = 5`, `walkable_only`) prior to running three brand-new unseen scenarios (`phc_clinic_fire_test` with delayed gate closure at `tick = 16`, `hostel_corridor_fire_test`, `coastal_bazaar_flood_test`) across held-out seeds `S2` (`M = 100` pairs/layout; zero post-hoc retuning).
-- **Confirmatory outcomes (vs. `static_closure_aware` and `periodic_zero_weight`):**
-  - `phc_clinic_fire_test`: `dynamic` reaches `98.28%` safe / `87.0%` R95 (`0.00%` unresolved) vs. `static_closure_aware` (`66.34%` safe / `0.0%` R95, `8.24%` unresolved; `Delta Safe = +31.93 pp [31.04, 32.90]`), `replan_on_closure` (`93.22%`), and `periodic_zero_weight` (`96.17%`; `Delta Safe = +2.10 pp [1.64, 2.60]`, `Delta RMST95 = +45.38t [31.82, 59.88]`).
-  - `hostel_corridor_fire_test`: `dynamic` achieves `95.33%` safe (`+3.39 pp` vs. `static_closure_aware`, `+1.12 pp [0.87, 1.40]` vs. `periodic_zero_weight`) with a statistically null `RMST95` latency delta vs. `periodic_zero_weight` (`+3.81 [-1.85, +11.32]` ticks).
-  - `coastal_bazaar_flood_test`: `dynamic` eliminates timeouts (`100.0%` R95, `99.98%` safe) vs. `static_closure_aware` (`69.0%` R95, `95.45%` safe) and `periodic_zero_weight` (`70.0%` R95, `95.60%` safe; `Delta Safe = +4.38 pp [4.11, 4.65]`, Wilcoxon `p_t95 = 0.878`), at a small congestion tradeoff (`14.49` vs. `13.30`/`13.48`).
+### 2. Fair Routing Baselines & Deterministic Scheduled Closures
+- Preserved `legacy_static` (`static`) and added `static_closure_aware`, `replan_on_closure`, and `periodic_zero_weight` (`lambda=0, mu=0`) evaluated on identical paired seeds.
+- On the 3 original scenarios, `static_closure_aware` == `replan_on_closure`; on **Crowd Hall**, `dynamic` (`RMST95 = 77.88t / 38.94s`, `KM med 78.0`) is slower than `periodic_zero_weight` (`73.95t / 36.98s`, `KM med 74.0`), trading `+3.93t` congestion-avoidance detour (`12.38` vs `14.42`) for `99.98%` vs `99.89%` survival.
 
-### 3. Walkable-Only Density Kernel Normalization & `v1.2.0 -> v1.3.0` Delta
-- Default 3x3 density normalization switched from fixed `2.25 m^2` (`fixed_3x3`) to walkable patch area (`walkable_only`), removing artificial density dilution next to walls/doorways.
-- Under `walkable_only`, Odisha dynamic `PeakRho` rises `3.667 -> 4.000/m^2` and congestion metrics rise (`+0.04` to `+2.72`), causing a modest `RMST95` slowdown on `kv_school_campus` (`102.8 -> 112.3` ticks, `+9.5t`; `R95` `88% -> 87%`, `Safe` `97.81% -> 97.87%`). Static `odisha_flood_ward` reports `7.74 +/- 2.89` (`3.87%`) unresolved agents at `tau = 280`.
+### 3. Post-Fix Unseen Layout Generalisation (`supplementary/PRE_REGISTRATION_v1.3.0.md`)
+- Note on parameter provenance: Table III defaults were hand-calibrated in `v1.0` with no saved tuning log; the universal vector (`lambda=18.0, mu=1.2, k=5`) was selected heuristically in `v1.2.0`. Because `pefCrowd.ts` was updated after initial runs, `v13_unseen_layouts.csv` (`S2`, `M=100`) is labeled **`post_fix_rerun_unseen_3_after_cardinal_step_fix`**.
+- `phc_clinic_fire_test`: `dynamic` (`98.32%` safe, `85.0%` R95, `125.09t`) beats `static_closure_aware` (`66.94%`, `+31.38 pp`), `replan_on_closure` (`93.75%`, `+4.58 pp [3.40, 5.83]`), and `periodic_zero_weight` (`96.56%`, `+1.76 pp [1.35, 2.21]`).
+- `hostel_corridor_fire_test`: `dynamic` (`95.17%` safe, `78.0%` R95, `113.52t`) beats `static_closure_aware` / `replan_on_closure` (`91.97%`), and gains `+1.01 pp [0.79, 1.25]` over `periodic_zero_weight` (`94.16%`) with `+4.79 [-1.17, +12.80]` ticks `RMST95` difference (95% bootstrap CI spans zero; identical `KM med = 75.0` t; Wilcoxon `p = 0.0074`).
+- `coastal_bazaar_flood_test`: `dynamic` (`100.00%` safe, `100.0%` R95, `83.04t`) beats `static_closure_aware` / `replan_on_closure` (`96.25%`) and `periodic_zero_weight` (`96.62%`) at higher mild congestion (`11.62` vs `10.67`/`10.76`).
 
-### 4. Verification Standards, Flow-Density & JuPedSim `1.4.3` Comparison
-- **NIST TN 1822 & IMO MSC.1/Circ.1533 (adapted to building grids):** passes diagonal isotropy (`1.010 m/s`), corner rounding (`20/20`, `0` violations), response delay (`early = 0, 10/10`), and component availability (`Verif.4.1`), while **failing** cardinal single-agent speed (`0.877 m/s` vs `1.00 m/s`), unthrottled 1 m bottleneck flow (`6.250 p/s` vs `<= 1.33 p/s`), and exit-halving ratio (`1.07x` vs `~2x`).
-- **Published Fundamental Diagram & External Tool:** corridor specific flow (`1.76-1.91 p/s/m`) and bottleneck scaling (`1.62-5.97 p/s`) exceed Weidmann (`0.98-1.16 p/s/m`) and Seyfried (`0.95-4.75 p/s`), and BASICs clears zero-hazard Crowd Hall `3.09x` faster than `JuPedSim 1.4.3` (`40.90 s` vs `126.22 s`), confirming uncalibrated discrete CA discharge limits.
-
-### 5. Explicit Model Limits & Verified Reproducibility
-- Fire intensity `h in [0, 1]` is dimensionless; dynamic routing uses snapshots without hazard forecasting; and synthetic simulator outputs provide no life-safety egress certification.
-- Re-verified against pinned **R `4.3.3` / `survival 3.5-8`** across `20` cases / `200` event-time points (`max |diff| = 6.661e-16 <= 1e-12`, `0` `NA`/`None` mismatches), `29/29` Vitest tests, `21/21` Python unit/validator tests, and `31/31` SHA-256 checksums on branch `feat/v1.3.0-fair-validation`.
+### 4. Walkable-Only Density, Standards (`5/7` Distinct Pass) & JuPedSim `1.4.3`
+- Switched default 3x3 density normalization to `walkable_only`; `compare_reproduction.py` and `full-reproduction.yml` now verify all `v1.3.0` simulation, standards, flow-density, and JuPedSim outputs.
+- **NIST TN 1822 / IMO MSC.1/Circ.1533 (`Annex 3, Appendix 2`):** `5/7` distinct tests pass (including `Verif.2.1 Cardinal` at `25.0s / 1.000 m/s`), `2/7` fail (`Verif.5.2/Test 4 Max Flow` `6.667 p/s > 1.33 p/s`, `IMO Test 9 Exit Halving` `1.07x`).
+- Corridor/bottleneck flows exceed Weidmann (`1.59-1.97` vs `1.03-1.22 p/s/m`) and Seyfried (`1.56-5.97` vs `0.95-4.75 p/s`); zero-hazard Crowd Hall clears `3.40x` faster than JuPedSim `1.4.3` (`mean T95 = 37.15 s` vs `126.22 s`).

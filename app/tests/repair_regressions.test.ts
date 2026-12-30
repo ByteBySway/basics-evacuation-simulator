@@ -451,4 +451,52 @@ describe('BASICs repair & hardening regression tests', () => {
     expect(walkableCenter).toBeCloseTo(3 / (3 * 0.25), 4); // true 4.00 agents/m^2
     expect(walkablePeak).toBeCloseTo(4.0, 4);
   });
+
+  it('maintains 1.00 m/s cardinal corridor speed (NIST Verif.2.1) without diagonal zig-zag drift', () => {
+    const g = Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill('#'));
+    for (let y = 18; y <= 21; y++) {
+      for (let x = 2; x <= 54; x++) g[y][x] = '.';
+      g[y][55] = 'E';
+    }
+    const sc = validateScenario({
+      id: 'cardinal_speed_test',
+      name: 'Cardinal Speed Test',
+      subtitle: '2m wide straight corridor',
+      hazardMode: 'fire',
+      width: GRID_WIDTH,
+      height: GRID_HEIGHT,
+      cellSizeMeters: 0.5,
+      tickSeconds: 0.5,
+      defaultAgents: 50,
+      defaultParams: {
+        agentCount: 50,
+        alpha: 0,
+        beta: 0,
+        lambda: 0,
+        mu: 0,
+        hCrit: 0.72,
+        rerouteInterval: 4,
+        rainRate: 0,
+        gamma: 0.08,
+        windX: 0,
+        windY: 0,
+        fireSpreadRate: 0,
+      },
+      layout: g.map((r) => r.join('')),
+      elevation: Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0)),
+      drainageOrFuel: Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0)),
+      initialHazards: [],
+      maxTicks: 100,
+    });
+    const sim = new SimulationInstance(
+      sc,
+      'dynamic',
+      1,
+      { routingPolicy: 'dynamic', densityNormalization: 'walkable_only' },
+      [{ x: 5, y: 19, speed: 1.0, reactionDelay: 0 }]
+    );
+    while (!sim.isStopped) sim.step();
+    expect(sim.agents[0].status).toBe('evacuated');
+    expect(sim.agents[0].evacuatedAtTick).toBe(50); // 25.0 m at 1.0 m/s = 25.0 s (50 ticks)
+  });
 });

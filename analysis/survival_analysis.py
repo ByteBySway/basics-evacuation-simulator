@@ -909,10 +909,13 @@ def analyze_v13_external(root: Path) -> dict[str, Any]:
     if ver_p.exists():
         dv = pd.read_csv(ver_p)
         passed = dv["passed"].astype(str).str.lower() == "true"
+        by_distinct = dv.assign(_passed=passed).groupby("distinct_test_id", sort=False)["_passed"].all()
         res["verification_standards"] = {
-            "total": int(len(dv)),
-            "passed": int(passed.sum()),
-            "failed": int((~passed).sum()),
+            "rows_total": int(len(dv)),
+            "distinct_tests_total": int(len(by_distinct)),
+            "distinct_tests_passed": int(by_distinct.sum()),
+            "distinct_tests_failed": int((~by_distinct).sum()),
+            "distinct_test_pass_map": {str(k): bool(v) for k, v in by_distinct.items()},
             "tests": dv.to_dict(orient="records"),
         }
 
@@ -1100,11 +1103,14 @@ def main() -> None:
     if unseen_path.exists():
         df_unseen = pd.read_csv(unseen_path)
         unseen_stats, unseen_df = analyze_policy_suite(
-            df_unseen, UNSEEN_SCENARIO_ORDER, analysis_tier="confirmatory_pre_registered_unseen_3", holm_primary=True
+            df_unseen,
+            UNSEEN_SCENARIO_ORDER,
+            analysis_tier="post_fix_rerun_unseen_3_after_cardinal_step_fix",
+            holm_primary=True,
         )
         summary["v13_unseen_layouts"] = unseen_stats
         unseen_df.to_csv(root / "analysis" / "table_v13_unseen_layouts.csv", index=False)
-        print("\n=== v1.3.0 CONFIRMATORY UNSEEN TEST LAYOUTS (Pre-Registered S2, M=100) ===")
+        print("\n=== v1.3.0 POST-FIX UNSEEN TEST LAYOUTS (Rerun After Cardinal-Step Fix, S2, M=100) ===")
         print(unseen_df.to_string(index=False))
 
     dens_path = root / "data" / "v13_density_ab.csv"

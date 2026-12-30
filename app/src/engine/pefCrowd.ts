@@ -301,8 +301,11 @@ export function stepCrowdAgents(
     }
 
     const curPhi = phiField[curIdx];
+    const hasFiniteCurPhi = Number.isFinite(curPhi);
     let bestIdx = -1;
-    let bestScore = Number.isFinite(curPhi) ? curPhi : Infinity;
+    // Rank neighbors by steepest potential descent per unit step distance (curPhi - nPhi) / stepDist
+    // so equal-nPhi diagonal zig-zags (costing sqrt(2) budget) never undercut straight 1.0 cardinal steps.
+    let bestScore = hasFiniteCurPhi ? -0.01 : -Infinity;
     let bestStepDist = 1;
     let blockedBetterNeighbor = false;
 
@@ -318,8 +321,11 @@ export function stepCrowdAgents(
       const nPhi = phiField[nIdx];
       if (!Number.isFinite(nPhi)) continue;
 
+      const stepDist = NEIGHBOR_DIST[n];
+      const slopeGain = hasFiniteCurPhi ? (curPhi - nPhi) / stepDist : -nPhi;
+
       if (crowdCount[nIdx] > 0) {
-        if (nPhi < bestScore) {
+        if (hasFiniteCurPhi ? nPhi < curPhi : true) {
           blockedBetterNeighbor = true;
         }
         continue;
@@ -329,12 +335,12 @@ export function stepCrowdAgents(
       const jitter = (rng.next() - 0.5) * 0.02;
       // Mild hysteresis discourages immediate 2-cell back-and-forth oscillation
       const backPenalty = nx === a.prevX && ny === a.prevY ? 0.22 : 0;
-      const candidateScore = nPhi + jitter + backPenalty;
+      const candidateGain = slopeGain + jitter - backPenalty;
 
-      if (candidateScore < bestScore + (Number.isFinite(curPhi) ? 0.01 : 0)) {
-        bestScore = candidateScore;
+      if (candidateGain > bestScore) {
+        bestScore = candidateGain;
         bestIdx = nIdx;
-        bestStepDist = NEIGHBOR_DIST[n];
+        bestStepDist = stepDist;
       }
     }
 

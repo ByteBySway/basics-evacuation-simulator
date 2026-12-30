@@ -1,9 +1,8 @@
 {
   "title": "BASICs: Bi-Layer Cellular Automata and Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra Routing for Offline Multi-Hazard Evacuation Planning",
-  "version": "1.2.0",
-  "doi": "10.5281/zenodo.25763471",
+  "version": "1.3.0",
   "upload_type": "software",
-  "description": "Offline-first, zero-backend evacuation simulation engine, synthetic benchmark datasets (4,200 simulation execution records across 3,425 unique configurations plus 34 synthetic verification rows), and Python/R survival-analysis and figure-reproduction scripts. Mean headless per-tick engine compute in the committed reference benchmark (app/benchmark_results.csv) is 0.343-0.436 ms/tick in dynamic mode (hardware-dependent; excludes rendering and browser IPC). Dual-licensed: software source code is licensed under MIT (LICENSE); generated datasets, tables, figures, and supplementary documentation are licensed under CC-BY-4.0 (DATA_LICENSE); third-party video libraries/fonts are documented in video/assets/THIRD_PARTY_LICENSES.md. Copyright (c) 2026 Suryansh Kabisatpathy and Swayangjeet Nayak.",
+  "description": "Offline-first, zero-backend evacuation simulation engine, synthetic benchmark datasets (4,200 core simulation execution records + 4,200 v1.3.0 fair-baseline/unseen-layout/density-A-B runs + 34 synthetic + verification/flow/JuPedSim comparison CSVs), and Python/R survival-analysis and figure-reproduction scripts. Mean headless per-tick engine compute in the committed reference benchmark (app/benchmark_results.csv) is hardware-dependent (excludes rendering and browser IPC). Dual-licensed: software source code is licensed under MIT (LICENSE); generated datasets, tables, figures, and supplementary documentation are licensed under CC-BY-4.0 (DATA_LICENSE); third-party video libraries/fonts are documented in video/assets/THIRD_PARTY_LICENSES.md. Copyright (c) 2026 Suryansh Kabisatpathy and Swayangjeet Nayak.",
   "creators": [
     {
       "name": "Kabisatpathy, Suryansh"
@@ -14,7 +13,7 @@
   ],
   "access_right": "open",
   "license": "MIT",
-  "notes": "Single-deposit software+data archive note: Zenodo's legacy .zenodo.json schema permits one top-level license identifier per deposit, so 'MIT' reflects the primary software license (LICENSE). Generated datasets, statistical tables, figures, and supplementary documentation inside this repository are separately licensed under CC-BY-4.0 (DATA_LICENSE). Third-party assets used by the HyperFrames video workflow (including GSAP 3.15.0 under the GreenSock Standard License and OFL-1.1 fonts) are attributed in video/assets/THIRD_PARTY_LICENSES.md. Version DOI: 10.5281/zenodo.25763471 (v1.2.0); Concept DOI (all versions): 10.5281/zenodo.25763470. For strict single-license indexing per DOI, authors may optionally deposit the dataset package separately under upload_type='dataset' and license='CC-BY-4.0'.",
+  "notes": "Single-deposit software+data archive note: Zenodo's legacy .zenodo.json schema permits one top-level license identifier per deposit, so 'MIT' reflects the primary software license (LICENSE). Generated datasets, statistical tables, figures, and supplementary documentation inside this repository are separately licensed under CC-BY-4.0 (DATA_LICENSE). Third-party assets used by the HyperFrames video workflow (including GSAP 3.15.0 under the GreenSock Standard License and OFL-1.1 fonts) are attributed in video/assets/THIRD_PARTY_LICENSES.md. Concept DOI (all versions): 10.5281/zenodo.25763470; v1.2.0 Version DOI: 10.5281/zenodo.25763471. For strict single-license indexing per DOI, authors may optionally deposit the dataset package separately under upload_type='dataset' and license='CC-BY-4.0'.",
   "keywords": [
     "cellular automata",
     "crowd evacuation",
@@ -30,7 +29,7 @@
       "scheme": "url"
     },
     {
-      "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator/releases/tag/v1.2.0",
+      "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator/releases/tag/v1.3.0",
       "relation": "isIdenticalTo",
       "scheme": "url"
     },

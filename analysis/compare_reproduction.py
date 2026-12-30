@@ -27,12 +27,22 @@ SIMULATION_DATASETS = [
     "data/sweep_crowd_N.csv",
     "data/sweep_lambda_mu.csv",
     "data/val_holdout_seeds.csv",
+    "data/v13_fair_baselines.csv",
+    "data/v13_unseen_layouts.csv",
+    "data/v13_density_ab.csv",
 ]
 
 SYNTHETIC_DATASETS = [
     "data/val_cv_synthetic.csv",
     "data/val_cv_open_doorway_synthetic.csv",
     "data/val_flood_ca_200ticks.csv",
+    "data/v13_verification_standards.csv",
+    "data/v13_flow_density.csv",
+    "data/v13_basics_zero_hazard.csv",
+]
+
+JUPEDSIM_DATASETS = [
+    "data/v13_jupedsim_comparison.csv",
 ]
 
 
@@ -114,12 +124,15 @@ def main() -> None:
     parser.add_argument("--baseline-dir", required=True, type=Path)
     parser.add_argument("--repo-root", default=Path(__file__).resolve().parent.parent, type=Path)
     parser.add_argument("--include-simulation", action="store_true")
+    parser.add_argument("--include-jupedsim", action="store_true")
     parser.add_argument("--report-out", type=Path, default=None)
     args = parser.parse_args()
 
     targets: list[tuple[str, bool]] = [(rel, True) for rel in SYNTHETIC_DATASETS]
     if args.include_simulation:
         targets = [(rel, False) for rel in SIMULATION_DATASETS] + targets
+    if args.include_jupedsim:
+        targets = targets + [(rel, True) for rel in JUPEDSIM_DATASETS]
 
     comparisons: list[dict[str, Any]] = []
     all_ok = True

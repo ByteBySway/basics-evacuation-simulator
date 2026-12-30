@@ -1,7 +1,7 @@
 scenario_id,policy,fixed_rmst95,walkable_rmst95,delta_rmst95,fixed_safe_pct,walkable_safe_pct,delta_safe_pp,fixed_peak_rho,walkable_peak_rho,fixed_cong,walkable_cong,delta_cong
-kv_school_campus,static_closure_aware,210.29,213.95,3.66,89.64,89.74,0.1,4.0,4.0,22.63,24.41,1.77
-kv_school_campus,dynamic,102.78,112.3,9.52,97.805,97.87,0.065,4.0,4.0,15.73,15.77,0.04
-odisha_flood_ward,static_closure_aware,269.89,267.04,-2.85,89.85,90.315,0.465,3.689,3.989,16.44,18.35,1.91
-odisha_flood_ward,dynamic,93.97,94.84,0.87,99.54,99.54,0.0,3.667,4.0,10.15,12.87,2.72
-crowd_hall,static_closure_aware,179.78,188.82,9.04,95.11,95.043,-0.067,4.0,4.0,15.25,15.61,0.37
-crowd_hall,dynamic,83.48,84.01,0.53,99.953,99.953,-0.0,3.996,4.0,13.65,14.41,0.76
+kv_school_campus,static_closure_aware,214.99,210.59,-4.4,89.515,89.61,0.095,4.0,4.0,21.73,23.53,1.8
+kv_school_campus,dynamic,99.47,107.67,8.2,97.76,97.77,0.01,4.0,4.0,15.07,14.82,-0.24
+odisha_flood_ward,static_closure_aware,250.16,234.22,-15.94,92.595,92.965,0.37,3.511,3.94,12.57,13.8,1.23
+odisha_flood_ward,dynamic,88.22,88.34,0.12,99.53,99.53,0.0,3.627,4.0,8.67,11.18,2.52
+crowd_hall,static_closure_aware,161.47,165.74,4.27,95.377,95.277,-0.1,4.0,4.0,13.85,14.28,0.44
+crowd_hall,dynamic,77.54,77.88,0.34,99.983,99.983,0.0,4.0,4.0,11.43,12.38,0.95

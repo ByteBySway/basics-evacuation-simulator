@@ -67,6 +67,7 @@ function setRect(g: string[][], x0: number, y0: number, x1: number, y1: number, 
 }
 
 interface VerificationRow {
+  distinct_test_id: string;
   test_id: string;
   standard_citation: string;
   adaptation_note: string;
@@ -96,8 +97,9 @@ const vRows: VerificationRow[] = [];
   const arrivalS = (sim.agents[0].evacuatedAtTick ?? 999) * 0.5;
   const effSpeed = 25.0 / arrivalS;
   vRows.push({
+    distinct_test_id: 'NIST_Verif_2_1_Cardinal',
     test_id: 'NIST_Verif_2_1_IMO_Test_1_Cardinal',
-    standard_citation: 'NIST TN 1822 Sec. 3.1.2 (Verif.2.1) / IMO MSC.1/Circ.1533 App. 2 Sec. 3 (Test 1)',
+    standard_citation: 'NIST TN 1822 Sec. 3.1.2 (Verif.2.1) / IMO MSC.1/Circ.1533 Annex 3, Appendix 2, para. 3 (Test 1)',
     adaptation_note: 'Adapted IMO passenger-ship 40 m corridor to 25.0 m inside BASICs 30 m grid; single agent v=1.0 m/s, delay=0.',
     metric: 'arrival_time_s (and speed m/s)',
     measured_value: `${arrivalS.toFixed(1)}s (${effSpeed.toFixed(3)} m/s)`,
@@ -124,8 +126,9 @@ const vRows: VerificationRow[] = [];
   const diagArrivalS = (simD.agents[0].evacuatedAtTick ?? 999) * 0.5;
   const diagSpeed = diagDistM / diagArrivalS;
   vRows.push({
+    distinct_test_id: 'NIST_Verif_2_1_Diagonal',
     test_id: 'NIST_Verif_2_1_Diagonal_Isotropy',
-    standard_citation: 'NIST TN 1822 Sec. 3.1.2 (Verif.2.1 / network rotation sensitivity)',
+    standard_citation: 'NIST TN 1822 Sec. 3.1.2 (Verif.2.1, network rotation sensitivity)',
     adaptation_note: '45-deg staircase-free diagonal channel spanning 25*sqrt(2)*0.5 = 17.678 m at v=1.0 m/s.',
     metric: 'diagonal_speed_m_per_s',
     measured_value: `${diagSpeed.toFixed(3)} m/s (${diagArrivalS.toFixed(1)}s for 17.68m)`,
@@ -162,8 +165,9 @@ const vRows: VerificationRow[] = [];
     }
   }
   vRows.push({
+    distinct_test_id: 'NIST_Verif_2_3_Corner',
     test_id: 'NIST_Verif_2_3_IMO_Test_6_Corner',
-    standard_citation: 'NIST TN 1822 Sec. 3.1.2 (Verif.2.3, Fig. 1) / IMO MSC.1/Circ.1533 App. 2 Sec. 8 (Test 6)',
+    standard_citation: 'NIST TN 1822 Sec. 3.1.2 (Verif.2.3, Fig. 1) / IMO MSC.1/Circ.1533 Annex 3, Appendix 2, para. 8 (Test 6, Fig. 1)',
     adaptation_note: '20 persons in 2.5 m x 2.0 m bay navigating 90-deg corner at 1.0 m/s, delay=0.',
     metric: 'evacuated_count (boundary_violations)',
     measured_value: `${sim.evacuatedCount}/20 (violations=${boundaryViolation ? 1 : 0})`,
@@ -201,8 +205,9 @@ const vRows: VerificationRow[] = [];
     }
   }
   vRows.push({
+    distinct_test_id: 'NIST_Verif_1_1_Response_Delay',
     test_id: 'NIST_Verif_1_1_IMO_Test_5_Response_Delay',
-    standard_citation: 'NIST TN 1822 Sec. 3.1.1 (Verif.1.1) / IMO MSC.1/Circ.1533 App. 2 Sec. 7 (Test 5)',
+    standard_citation: 'NIST TN 1822 Sec. 3.1.1 (Verif.1.1) / IMO MSC.1/Circ.1533 Annex 3, Appendix 2, para. 7 (Test 5)',
     adaptation_note: '10 agents in 8 m x 5 m room with 1 m exit, prescribed delays 10-100 s.',
     metric: 'early_movements / total_evacuated',
     measured_value: `early=${movedEarly}, evacuated=${sim.evacuatedCount}/10`,
@@ -237,6 +242,7 @@ const vRows: VerificationRow[] = [];
     while (!sim.isStopped) sim.step();
     const exit2Used = sim.agents[0].status === 'evacuated' && sim.agents[0].x <= 11 ? 1 : 0;
     vRows.push({
+      distinct_test_id: 'NIST_Verif_4_1_Availability',
       test_id: `NIST_Verif_4_1_Availability_${policy}`,
       standard_citation: 'NIST TN 1822 Sec. 3.1.4 (Verif.4.1, Fig. 11)',
       adaptation_note: '1 occupant v=1 m/s; Exit 1 closes at tick 2 (1.0 s); policy determines reroute.',
@@ -277,8 +283,9 @@ const vRows: VerificationRow[] = [];
   const clearTimeS = (sim.t100Tick ?? 600) * 0.5;
   const meanFlowPs = 100 / clearTimeS;
   vRows.push({
+    distinct_test_id: 'NIST_Verif_5_2_Max_Flow',
     test_id: 'NIST_Verif_5_2_IMO_Test_4_Max_Flow',
-    standard_citation: 'NIST TN 1822 Sec. 3.1.5 (Verif.5.2) / IMO MSC.1/Circ.1533 App. 2 Sec. 6 (Test 4)',
+    standard_citation: 'NIST TN 1822 Sec. 3.1.5 (Verif.5.2) / IMO MSC.1/Circ.1533 Annex 3, Appendix 2, para. 6 (Test 4)',
     adaptation_note: '100 agents in 8 m x 5 m room with 1 m doorway; tests unthrottled CA flow vs 1.33 p/s cap.',
     metric: 'mean_exit_flow_p_per_s (clear_time_s)',
     measured_value: `${meanFlowPs.toFixed(3)} p/s (${clearTimeS.toFixed(1)}s)`,
@@ -315,8 +322,9 @@ const vRows: VerificationRow[] = [];
   const t2Doors = runDoors(true);
   const ratio = t2Doors / Math.max(0.5, t4Doors);
   vRows.push({
+    distinct_test_id: 'IMO_Test_9_Exit_Halving',
     test_id: 'IMO_Test_9_Exit_Halving_Ratio',
-    standard_citation: 'IMO MSC.1/Circ.1533 App. 2 Sec. 15 (Test 9)',
+    standard_citation: 'IMO MSC.1/Circ.1533 Annex 3, Appendix 2, para. 15 (Test 9, Fig. 3)',
     adaptation_note: 'Adapted from 1,000 to 300 occupants (BASICs max N=400); 4 doors open vs 2 doors closed at t=0.',
     metric: 'T_2doors / T_4doors',
     measured_value: `${t2Doors.toFixed(1)}s / ${t4Doors.toFixed(1)}s = ${ratio.toFixed(2)}x`,
@@ -328,6 +336,7 @@ const vRows: VerificationRow[] = [];
 // Write Verification Standards CSV
 {
   const cols: (keyof VerificationRow)[] = [
+    'distinct_test_id',
     'test_id',
     'standard_citation',
     'adaptation_note',

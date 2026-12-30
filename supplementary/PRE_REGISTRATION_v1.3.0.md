@@ -1,6 +1,10 @@
 # Pre-Registration Protocol: BASICs `v1.3.0` Generalisation & Fair Baseline Evaluation
 
-**Status:** Frozen and committed **before** executing Monte Carlo runs on the unseen test layouts (`phc_clinic_fire_test`, `hostel_corridor_fire_test`, `coastal_bazaar_flood_test`).
+**Status:** Originally frozen in commit `87d5783` before executing the first batch of unseen test runs; **subsequently invalidated as untouched confirmatory evidence** when `pefCrowd.ts` was updated to fix spurious diagonal zig-zags in straight corridors (discovered via `NIST_Verif_2_1_Cardinal`). All `v13_unseen_layouts.csv` numbers in `v1.3.0` are therefore labeled **`post_fix_rerun_unseen_3_after_cardinal_step_fix`**.
+
+## 0. Parameter Provenance (`lambda`, `mu`, `k`)
+- **Table III per-scenario defaults** (`kv_school_campus`: `lambda=22, mu=1.5, k=5`; `odisha_flood_ward`: `lambda=11, mu=1.4, k=5`; `crowd_hall`: `lambda=20, mu=0.8, k=4`): hand-chosen during initial `v1.0` scenario authoring; **no tuning script or optimization log exists in the repository**.
+- **Universal shared vector** (`alpha=7.5, beta=0.55, lambda=18.0, mu=1.2, hCrit=0.70, k=5`): introduced in `v1.2.0` (`run_supplementary_experiments.ts` / `val_holdout_seeds.csv`, informed by `sweep_reroute_k.csv` and `sweep_lambda_mu.csv` on KV School `S1`) as a fixed heuristic compromise across the 3 original scenarios.
 
 ## 1. Layout Split (Zero Parameter Tuning on Test Geometries)
 - **Tuning / Calibration Set (`S_tune`):** Existing three bundled scenarios (`kv_school_campus`, `odisha_flood_ward`, `crowd_hall`) used previously to calibrate Table III defaults and the universal shared vector.

@@ -396,7 +396,7 @@
       "kernels": [
         "walkable_only"
       ],
-      "max_unresolved_mean": 1.4227
+      "max_unresolved_mean": 0.9167
     },
     "v13_unseen_layouts": {
       "rows": 1500,
@@ -415,7 +415,7 @@
       "kernels": [
         "walkable_only"
       ],
-      "max_unresolved_mean": 2.3787
+      "max_unresolved_mean": 2.3467
     },
     "v13_density_ab": {
       "rows": 1200,
@@ -432,11 +432,11 @@
         "fixed_3x3",
         "walkable_only"
       ],
-      "max_unresolved_mean": 1.1358
+      "max_unresolved_mean": 0.7508
     },
     "v13_verification_standards": {
       "rows": 9,
-      "passed": 6
+      "passed": 7
     },
     "v13_flow_density": {
       "rows": 13
