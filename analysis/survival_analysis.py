@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import math
-import subprocess
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -981,17 +981,20 @@ def analyze_v13_external(root: Path) -> dict[str, Any]:
     return res
 
 
-def compare_v12_vs_v13_table_iv(root: Path, df_new_t4: pd.DataFrame) -> tuple[list[dict[str, Any]], pd.DataFrame] | None:
-    """Read frozen git tag v1.2.0:analysis/table_iv.csv (read-only) and compute Old vs New deltas."""
-    try:
-        raw = subprocess.check_output(
-            ["git", "show", "v1.2.0:analysis/table_iv.csv"], cwd=root, text=True
-        )
-    except Exception:
-        return None
-    from io import StringIO
+# Exact frozen snapshot from tag v1.2.0 (commit addcffd64117d25382d4475f8731b5ef1411d4aa)
+V120_TABLE_IV_CSV = """scenario_id,mode,censored_95,r95_pct,r100_pct,rmst95_ticks,rmst95_sec,rmst100_ticks,km_median_95,safe_evac_pct,trapped,cong_per_ag
+kv_school_campus,static,68/100,32.0,0.0,215.6,107.8,280.0,NR,89.07 +/- 6.93,21.82 +/- 13.81,23.04
+kv_school_campus,dynamic,12/100,88.0,40.0,102.8,51.4,203.7,"78.0 [76,82]",97.81 +/- 2.98,4.39 +/- 5.96,15.73
+odisha_flood_ward,static,93/100,7.0,0.0,272.1,136.1,280.0,NR,89.66 +/- 4.09,12.92 +/- 5.70,16.82
+odisha_flood_ward,dynamic,0/100,100.0,39.0,94.0,47.0,212.6,"94.0 [93,95]",99.54 +/- 0.45,0.92 +/- 0.91,10.15
+crowd_hall,static,67/100,33.0,0.0,216.1,108.0,280.0,NR,94.43 +/- 1.76,16.70 +/- 5.29,15.61
+crowd_hall,dynamic,0/100,100.0,93.0,83.5,41.7,107.9,"83.0 [83,84]",99.95 +/- 0.25,0.14 +/- 0.75,13.65
+"""
 
-    df_old = pd.read_csv(StringIO(raw))
+
+def compare_v12_vs_v13_table_iv(root: Path, df_new_t4: pd.DataFrame) -> tuple[list[dict[str, Any]], pd.DataFrame]:
+    """Compare frozen v1.2.0 (commit addcffd, fixed_3x3) Table IV baseline against v1.3.0 (walkable_only)."""
+    df_old = pd.read_csv(StringIO(V120_TABLE_IV_CSV))
     merged = pd.merge(df_old, df_new_t4, on=["scenario_id", "mode"], suffixes=("_v120", "_v130"))
     rows: list[dict[str, Any]] = []
     for _, r in merged.iterrows():
