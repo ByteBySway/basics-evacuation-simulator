@@ -1,0 +1,7 @@
+# Temporary OSV-Scanner exception for analysis/requirements.txt.
+# This config applies only to manifests inside analysis/.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+effectiveUntil = 2027-04-01
+reason = "CVE-2026-137940 (Pillow ImageMath INT32_MIN / -1 or % -1 SIGFPE, MODERATE): pillow==13.0.0 is the latest PyPI release as of 2027-01-01; upstream fix (Pillow PR #10641, commit f1d7ae17507a9131ee5f7599dd045a6ef4d40e08) is awaiting release. Scripts in analysis/ only render local matplotlib PNG figures from committed repository CSVs and do not call PIL.ImageMath or decode untrusted mode-I TIFF files. Revisit once a patched Pillow release is published on PyPI."
