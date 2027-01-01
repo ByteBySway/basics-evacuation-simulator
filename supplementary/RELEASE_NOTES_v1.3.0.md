@@ -1,6 +1,6 @@
-# Release Notes Draft: BASICs v1.3.0 — Fair Closure-Aware Baselines, Cardinal-Step Fix, Unseen Layouts & Standards Validation
+# Release Notes: BASICs v1.3.0 — Fair Closure-Aware Baselines, Cardinal-Step Fix, Unseen Layouts & Standards Validation
 
-> **Status:** Draft only — staged on `feat/v1.3.0-fair-validation`. Tagged `v1.2.0` (`addcffd`) and Zenodo DOI `10.5281/zenodo.25763471` remain untouched until maintainer review and approval.
+> **Status:** Published release — merged into `main` at `2467964` (`24679646c1a2b2b398b7d290121017a9fac87548`), tagged `v1.3.0`, and published on GitHub Releases (`2026-12-30T06:53:32Z`). Prior release `v1.2.0` (`addcffd`) and version DOI `10.5281/zenodo.25763471` remain preserved untouched; use concept DOI `10.5281/zenodo.25763470` for all versions. Note: the `v1.3.0` GitHub release currently carries no uploaded assets, and the separate 12-page manuscript PDF corresponds to the `v1.2.0` baseline (see `supplementary/AUDIT_REPORT.md`).
 
 ## Summary of Methodological Improvements Over v1.2.0
 
