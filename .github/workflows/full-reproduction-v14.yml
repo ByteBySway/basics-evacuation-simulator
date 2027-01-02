@@ -76,8 +76,20 @@ jobs:
           std_r = json.loads((regen / "v14_standards_and_flow.json").read_text(encoding="utf-8"))
           if std_c != std_r:
               raise AssertionError("v14_standards_and_flow.json mismatch between committed and regenerated outputs")
+          test4_checks = {}
+          for cap_key in ("cap0", "cap13"):
+              assert "test4_fullroom_2_5_pm2" in std_r[cap_key], f"Missing full-room Test 4 in {cap_key}"
+              fr = std_r[cap_key]["test4_fullroom_2_5_pm2"]
+              assert fr["seeds"] == 10 and fr["floor_cells"] == 158 and fr["density_p_m2"] == 2.5
+              test4_checks[cap_key] = {
+                  "packed_4_0_pm2_flow_ps": std_r[cap_key]["test4_1m_door_flow_ps"],
+                  "packed_4_0_pm2_peak_1s_ps": std_r[cap_key]["test4_packed_peak_1s_ps"],
+                  "fullroom_2_5_pm2_mean_flow_ps": fr["mean_flow_ps"],
+                  "fullroom_2_5_pm2_peak_1s_ps": fr["peak_1s_window_max_ps"],
+              }
           report["standards_exact_match"] = True
-          print("[MATCH] v14_standards_and_flow.json matched identically")
+          report["test4_configurations_verified"] = test4_checks
+          print("[MATCH] v14_standards_and_flow.json matched identically (both packed 4.0 p/m2 and full-room 2.5 p/m2 Test 4 verified)")
 
           Path("/tmp/v14_reproduction_audit.json").write_text(
               json.dumps(report, indent=2) + "\n", encoding="utf-8"

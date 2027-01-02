@@ -284,25 +284,115 @@ function makeBlankScenario(
   });
 }
 
+function mulberry32Local(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function runTest4WithWindow(
+  layoutRows: string[],
+  cap: number,
+  seed: number,
+  spawns: { x: number; y: number; speed: number; reactionDelay: number }[]
+): { clearS: number; avgFlow: number; peak1s: number; maxSingleTick: number } {
+  const sim = new SimulationInstance(
+    makeBlankScenario('t4', layoutRows, 100),
+    'dynamic',
+    seed,
+    { routingPolicy: 'dynamic', densityNormalization: 'walkable_only', exitSpecificFlowPsPerM: cap },
+    spawns
+  );
+  const perTickEvac: number[] = [];
+  let prev = 0;
+  while (!sim.isStopped) {
+    sim.step();
+    perTickEvac.push(sim.evacuatedCount - prev);
+    prev = sim.evacuatedCount;
+  }
+  const clearS = (sim.t100Tick ?? 600) * 0.5;
+  const avgFlow = 100 / clearS;
+  let peak1s = 0;
+  for (let i = 0; i < perTickEvac.length; i++) {
+    const w = perTickEvac[i] + (i + 1 < perTickEvac.length ? perTickEvac[i + 1] : 0);
+    if (w > peak1s) peak1s = w;
+  }
+  return {
+    clearS,
+    avgFlow,
+    peak1s,
+    maxSingleTick: Math.max(...perTickEvac, 0),
+  };
+}
+
 const stdOut: Record<string, unknown> = {};
 for (const cap of [0, 1.3]) {
   const key = cap === 0 ? 'cap0' : 'cap13';
-  // Test 4: 1.0 m door, 100 persons
+  // Test 4: 8m x 5m room (40.0 m^2), 1.0 m door (2 exit cells), 100 persons
   const g4 = buildGridRows('#');
   setRect(g4, 10, 10, 25, 19, '.');
   setRect(g4, 25, 14, 25, 15, 'E');
+  const g4Rows = g4.map((r) => r.join(''));
+
+  // Adapted packed 4.0 p/m^2 fixture (x=10..19, y=10..19 = 25 m^2, seed 9)
   const sp4: { x: number; y: number; speed: number; reactionDelay: number }[] = [];
   for (let y = 10; y <= 19; y++) for (let x = 10; x <= 19; x++) sp4.push({ x, y, speed: 1.0, reactionDelay: 0 });
-  const sim4 = new SimulationInstance(
-    makeBlankScenario('t4', g4.map((r) => r.join('')), 100),
-    'dynamic',
-    9,
-    { routingPolicy: 'dynamic', densityNormalization: 'walkable_only', exitSpecificFlowPsPerM: cap },
-    sp4
-  );
-  while (!sim4.isStopped) sim4.step();
-  const t4s = (sim4.t100Tick ?? 600) * 0.5;
-  const f4 = 100 / t4s;
+  const t4Packed = runTest4WithWindow(g4Rows, cap, 9, sp4);
+  const t4s = t4Packed.clearS;
+  const f4 = t4Packed.avgFlow;
+
+  // Full-room 2.5 p/m^2 fixture (100 agents randomly distributed over all 158 floor cells in 40.0 m^2, 10 seeds)
+  const allFloor4: { x: number; y: number }[] = [];
+  for (let y = 10; y <= 19; y++) {
+    for (let x = 10; x <= 25; x++) {
+      if (x === 25 && (y === 14 || y === 15)) continue;
+      allFloor4.push({ x, y });
+    }
+  }
+  const t4FullRuns: { seed: number; clear_s: number; avg_flow_ps: number; peak_1s_ps: number; max_single_tick: number }[] = [];
+  for (let seed = 1; seed <= 10; seed++) {
+    const rng = mulberry32Local(seed * 7919 + 42);
+    const shuffled = allFloor4.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const spFull = shuffled.slice(0, 100).map((c) => ({ x: c.x, y: c.y, speed: 1.0, reactionDelay: 0 }));
+    const res = runTest4WithWindow(g4Rows, cap, seed, spFull);
+    t4FullRuns.push({
+      seed,
+      clear_s: Number(res.clearS.toFixed(1)),
+      avg_flow_ps: Number(res.avgFlow.toFixed(4)),
+      peak_1s_ps: res.peak1s,
+      max_single_tick: res.maxSingleTick,
+    });
+  }
+  const t4FullMeanClear = t4FullRuns.reduce((a, r) => a + r.clear_s, 0) / t4FullRuns.length;
+  const t4FullMeanFlow = t4FullRuns.reduce((a, r) => a + r.avg_flow_ps, 0) / t4FullRuns.length;
+  const t4FullMaxFlow = Math.max(...t4FullRuns.map((r) => r.avg_flow_ps));
+  const t4FullMinFlow = Math.min(...t4FullRuns.map((r) => r.avg_flow_ps));
+  const t4FullSummary = {
+    seeds: 10,
+    room_area_m2: 40.0,
+    floor_cells: allFloor4.length,
+    exit_cells: 2,
+    density_p_m2: 2.5,
+    mean_clear_s: Number(t4FullMeanClear.toFixed(2)),
+    min_clear_s: Math.min(...t4FullRuns.map((r) => r.clear_s)),
+    max_clear_s: Math.max(...t4FullRuns.map((r) => r.clear_s)),
+    mean_flow_ps: Number(t4FullMeanFlow.toFixed(3)),
+    min_flow_ps: Number(t4FullMinFlow.toFixed(3)),
+    max_flow_ps: Number(t4FullMaxFlow.toFixed(3)),
+    peak_1s_window_max_ps: Math.max(...t4FullRuns.map((r) => r.peak_1s_ps)),
+    max_single_tick_evac: Math.max(...t4FullRuns.map((r) => r.max_single_tick)),
+    pass_whole_period_le_133: t4FullMeanFlow <= 1.33,
+    runs: t4FullRuns,
+  };
 
   // Test 9 over 10 seeds
   const ratios: number[] = [];
@@ -421,6 +511,9 @@ for (const cap of [0, 1.3]) {
     test4_1m_door_flow_ps: Number(f4.toFixed(3)),
     test4_clear_s: Number(t4s.toFixed(1)),
     test4_pass_le_133: f4 <= 1.33,
+    test4_packed_peak_1s_ps: t4Packed.peak1s,
+    test4_packed_max_single_tick: t4Packed.maxSingleTick,
+    test4_fullroom_2_5_pm2: t4FullSummary,
     test9_10seed_mean: Number((ratios.reduce((a, b) => a + b, 0) / ratios.length).toFixed(3)),
     test9_10seed_min: Number(Math.min(...ratios).toFixed(3)),
     test9_10seed_max: Number(Math.max(...ratios).toFixed(3)),
