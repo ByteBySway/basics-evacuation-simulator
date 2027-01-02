@@ -1,0 +1,139 @@
+name: Full Clean-Clone Reproduction (v1.4.0)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  reproduce-v14:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pinned Node and Python dependencies
+        run: |
+          (cd app && npm ci)
+          python -m pip install --upgrade pip && pip install -r analysis/requirements.txt
+
+      - name: Run 6,000 v1.4.0 simulation runs and standards suite into /tmp/basics_v14_regen
+        working-directory: app
+        run: |
+          mkdir -p /tmp/basics_v14_regen
+          (
+            npx tsx scripts/run_v14_experiments.ts fair_cap0 --out-dir /tmp/basics_v14_regen &
+            npx tsx scripts/run_v14_experiments.ts fair_cap13 --out-dir /tmp/basics_v14_regen &
+            npx tsx scripts/run_v14_experiments.ts unseen_cap0 --out-dir /tmp/basics_v14_regen &
+            npx tsx scripts/run_v14_experiments.ts unseen_cap13 --out-dir /tmp/basics_v14_regen &
+            wait
+          )
+          npx tsx scripts/run_v14_experiments.ts standards --out-dir /tmp/basics_v14_regen
+
+      - name: Compare regenerated deterministic fields against committed data/v14/
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+
+          committed = Path("data/v14")
+          regen = Path("/tmp/basics_v14_regen")
+          timing_cols = {"mean_stage1_ms", "mean_stage2_ms", "mean_stage3_ms"}
+          report = {"csv_checks": {}, "standards_exact_match": False}
+
+          for name in (
+              "v14_fair_baselines_cap0.csv",
+              "v14_fair_baselines_cap13.csv",
+              "v14_unseen_layouts_cap0.csv",
+              "v14_unseen_layouts_cap13.csv",
+          ):
+              with (committed / name).open(encoding="utf-8") as f:
+                  rows_c = list(csv.DictReader(f))
+              with (regen / name).open(encoding="utf-8") as f:
+                  rows_r = list(csv.DictReader(f))
+              if len(rows_c) != len(rows_r):
+                  raise AssertionError(f"Row count mismatch in {name}: {len(rows_c)} vs {len(rows_r)}")
+              cols = [c for c in rows_c[0].keys() if c not in timing_cols]
+              mismatches = 0
+              for i, (rc, rr) in enumerate(zip(rows_c, rows_r)):
+                  for c in cols:
+                      if rc[c] != rr[c]:
+                          mismatches += 1
+                          if mismatches <= 5:
+                              print(f"[MISMATCH] {name} row={i+1} col={c}: {rc[c]!r} vs {rr[c]!r}")
+              if mismatches:
+                  raise AssertionError(f"{mismatches} deterministic mismatches in {name}")
+              report["csv_checks"][name] = {"rows": len(rows_c), "deterministic_mismatches": 0}
+              print(f"[MATCH] {name}: {len(rows_c)} rows matched identically (excluding wall-clock timings)")
+
+          std_c = json.loads((committed / "v14_standards_and_flow.json").read_text(encoding="utf-8"))
+          std_r = json.loads((regen / "v14_standards_and_flow.json").read_text(encoding="utf-8"))
+          if std_c != std_r:
+              raise AssertionError("v14_standards_and_flow.json mismatch between committed and regenerated outputs")
+          report["standards_exact_match"] = True
+          print("[MATCH] v14_standards_and_flow.json matched identically")
+
+          Path("/tmp/v14_reproduction_audit.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Recompute v1.4.0 summary stats and figures into /tmp/basics_v14_analysis
+        run: |
+          mkdir -p /tmp/basics_v14_analysis/figures
+          python analysis/analyze_v14.py \
+            --data-dir /tmp/basics_v14_regen \
+            --out-stats /tmp/basics_v14_analysis/v14_summary_stats.json \
+            --fig-dir /tmp/basics_v14_analysis/figures
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          def strip_timings(obj):
+              if isinstance(obj, dict):
+                  return {
+                      k: strip_timings(v)
+                      for k, v in obj.items()
+                      if k not in {"total_ms", "s1_ms", "s2_ms", "s3_ms"}
+                  }
+              if isinstance(obj, list):
+                  return [strip_timings(x) for x in obj]
+              return obj
+
+          c = strip_timings(json.loads(Path("analysis/v14_summary_stats.json").read_text(encoding="utf-8")))
+          r = strip_timings(json.loads(Path("/tmp/basics_v14_analysis/v14_summary_stats.json").read_text(encoding="utf-8")))
+          if c != r:
+              raise AssertionError("v14_summary_stats.json deterministic fields differ from committed output")
+          print("[MATCH] analysis/v14_summary_stats.json matched identically (excluding wall-clock timings)")
+
+          sig = b"\x89PNG\r\n\x1a\n"
+          for name in (
+              "fig_v14_fair_comparison.png",
+              "fig_v14_standards_and_cap.png",
+              "fig_v14_weidmann_bottleneck.png",
+          ):
+              p = Path("/tmp/basics_v14_analysis/figures") / name
+              data = p.read_bytes()
+              if not data.startswith(sig) or len(data) < 20_000:
+                  raise AssertionError(f"Invalid PNG output: {p} ({len(data)} bytes)")
+              print(f"[PASS] Regenerated valid PNG: {name} ({len(data)} bytes)")
+          PY
+
+      - name: Verify committed v1.4.0 and core/v1.3.0 SHA-256 manifests
+        run: |
+          python analysis/verify_checksums.py --verify
+          python analysis/verify_checksums.py --v14 --verify
+
+      - name: Upload v1.4.0 reproduction audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v14-reproduction-audit
+          path: /tmp/v14_reproduction_audit.json
+          retention-days: 90

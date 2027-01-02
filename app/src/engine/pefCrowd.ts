@@ -186,10 +186,14 @@ export function stepCrowdAgents(
   const maxGridDensity = 1 / (cellSizeMeters * cellSizeMeters);
   const congestionCutoff = 0.44 * maxGridDensity;
 
-  // Optional exit throughput cap: each open sink cell accrues fractional 'entry credit'
-  // at (specific flow [p/s/m] x cell width [m] x tick [s]) and admits one agent per whole credit.
+  // Optional exit throughput cap (remainder-preserving token bucket):
+  // Each open sink cell starts initialized with 1.0 credit (allowing one immediate entry per
+  // open sink cell at the start of evacuation before throttling begins) and accrues fractional
+  // credit at (exitSpecificFlowPsPerM [p/s/m] x nominal cell width [m] x tickSeconds [s]).
+  // Note: this uses nominal grid cell width (clear width = n_cells * s), NOT SFPE effective
+  // width (which subtracts doorway boundary layers); it is a grid-width approximation.
   // Capping at 1 + min(perTick, 0.9999) preserves fractional remainders across ticks so the
-  // long-run flow matches flowCap while keeping at most one admission per cell per tick (< 2.0).
+  // steady-state flow matches flowCap while keeping at most one admission per cell per tick (< 2.0).
   const flowCap = params.exitSpecificFlowPsPerM ?? 0;
   let exitCredit: Float32Array | null = null;
   if (flowCap > 0) {

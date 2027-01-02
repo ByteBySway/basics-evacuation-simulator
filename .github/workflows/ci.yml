@@ -120,6 +120,8 @@ jobs:
           for path_str in (
               "analysis/survival_stats.json",
               "analysis/dataset_audit.json",
+              "analysis/v14_summary_stats.json",
+              "data/v14/v14_standards_and_flow.json",
               "supplementary/r_survival_crosscheck.json",
               "/tmp/basics_r_check/r_survival_crosscheck.json",
               ".zenodo.json",
@@ -142,6 +144,7 @@ jobs:
         run: |
           test -f analysis/survival_stats.json
           test -f analysis/dataset_audit.json
+          test -f analysis/v14_summary_stats.json
           test -f analysis/table_iv.csv
           test -f analysis/table_v.csv
           test -f analysis/table_v13_fair_baselines.csv
@@ -153,7 +156,12 @@ jobs:
           test -f analysis/figures/fig5_sensitivity.png
           test -f analysis/figures/fig6_scalability.png
           test -f analysis/figures/fig7_v13_fair_validation.png
+          test -f analysis/figures/fig_v14_fair_comparison.png
+          test -f analysis/figures/fig_v14_standards_and_cap.png
+          test -f analysis/figures/fig_v14_weidmann_bottleneck.png
           test -f supplementary/r_survival_crosscheck.json
           test -f supplementary/r_session_info.txt
-      - name: Verify SHA-256 checksum manifest (no regeneration)
-        run: python analysis/verify_checksums.py --verify
+      - name: Verify SHA-256 checksum manifests (no regeneration)
+        run: |
+          python analysis/verify_checksums.py --verify
+          python analysis/verify_checksums.py --v14 --verify
