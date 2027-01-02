@@ -24,15 +24,15 @@ keywords:
   - flood runoff modeling
   - survival analysis
 license: MIT
-version: "1.4.1"
-doi: "10.5281/zenodo.25894867"
+version: "1.4.2"
+doi: "10.5281/zenodo.25763470"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25763470"
-    description: "Zenodo concept DOI representing all versions of BASICs"
+    description: "Zenodo concept DOI representing all versions of BASICs (update doi to version DOI once v1.4.2 is minted)"
   - type: doi
     value: "10.5281/zenodo.25894867"
-    description: "Zenodo archive for release v1.4.1 (tag 0f245ed)"
+    description: "Zenodo archive for prior release v1.4.1 (tag 0f245ed)"
   - type: doi
     value: "10.5281/zenodo.25890542"
     description: "Zenodo archive for prior release v1.4.0 (tag 4ff18f8)"

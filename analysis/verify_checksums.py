@@ -167,7 +167,7 @@ def main() -> None:
     if is_v14:
         manifest_path = root / "data" / "v14" / "CHECKSUMS.sha256"
         artifacts = V14_TRACKED_ARTIFACTS
-        label = "v1.4.0"
+        label = "v1.4.x"
     else:
         manifest_path = root / "data" / "CHECKSUMS.sha256"
         artifacts = TRACKED_ARTIFACTS

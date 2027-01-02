@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable v1.4.0 analysis and figure generator (matched-seed effect sizes and 95% CIs)."""
+"""Portable v1.4.x analysis and figure generator (matched-seed effect sizes, 95% CIs, Weidmann RMSE/MAPE, JuPedSim RMST95)."""
 
 from __future__ import annotations
 
@@ -345,7 +345,7 @@ def main() -> None:
     plt.tight_layout(w_pad=2.0)
     fig.savefig(args.fig_dir / "fig_v14_weidmann_bottleneck.png", bbox_inches="tight", dpi=300)
     plt.close(fig)
-    print(f"Wrote {args.out_stats} and 3 v1.4.0 figures -> {args.fig_dir}")
+    print(f"Wrote {args.out_stats} and 3 v1.4.x figures -> {args.fig_dir}")
 
 
 if __name__ == "__main__":
