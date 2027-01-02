@@ -1,6 +1,6 @@
 # BASICs v1.4.0 Release Notes
 
-**Status:** Draft release notes staged on `feat/v1.4.0-reproducibility-and-release` (engine fixes already merged into `main` via PR #30 at `262c0cd`). A new Zenodo version DOI will be minted once tag `v1.4.0` is published.
+**Status:** Published release — merged into `main` at `4ff18f8` (engine fixes merged via PR #30 at `262c0cd`; dataset/CI PR #31 at `4ff18f8`), tagged [`v1.4.0`](https://github.com/Suryansh7174/basics-evacuation-simulator/releases/tag/v1.4.0) with `BASICs_Research_Paper_v1.4.0_IEEE.pdf` and `SUPPLEMENT_ENGINEERING_AUDIT.md` attached, and archived on Zenodo under version DOI [`10.5281/zenodo.25890542`](https://doi.org/10.5281/zenodo.25890542).
 
 **Prior archived release:** `v1.3.0` (`10.5281/zenodo.25781840`, concept DOI `10.5281/zenodo.25763470`).
 

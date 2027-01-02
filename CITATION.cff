@@ -15,7 +15,7 @@ authors:
     orcid: "https://orcid.org/0009-0007-2972-6947"
 repository-code: "https://github.com/Suryansh7174/basics-evacuation-simulator"
 url: "https://basics-app-deploy.vercel.app/"
-abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible synthetic Monte Carlo datasets (4,200 core simulation execution rows across 3,425 unique configurations, 4,200 v1.3.0 fair-baseline, post-fix unseen-layout, and density-normalization A/B runs, 6,000 v1.4.0 simulation runs using matched seed sets comparing backtrack-fixed unthrottled and 1.3 p/s/m doorway-capped modes staged on main pending v1.4.0 Zenodo deposit, 34 synthetic verification rows, and verification-standard, flow-density, and JuPedSim 1.4.3 comparison outputs) and Python/R survival-analysis scripts. In the committed reference benchmark (app/benchmark_results.csv), mean headless per-tick engine compute is 0.343-0.436 ms/tick in dynamic mode (excluding Canvas rendering and browser IPC)."
+abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible synthetic Monte Carlo datasets (4,200 core simulation execution rows across 3,425 unique configurations, 4,200 v1.3.0 fair-baseline, post-fix unseen-layout, and density-normalization A/B runs, 6,000 v1.4.0 simulation runs using matched seed sets comparing backtrack-fixed unthrottled and 1.3 p/s/m doorway-capped modes, 34 synthetic verification rows, and verification-standard, flow-density, and JuPedSim 1.4.3 comparison outputs) and Python/R survival-analysis scripts. In the committed reference benchmark (app/benchmark_results.csv), mean headless per-tick engine compute is 0.343-0.436 ms/tick in dynamic mode (excluding Canvas rendering and browser IPC)."
 keywords:
   - cellular automata
   - crowd evacuation
@@ -24,16 +24,19 @@ keywords:
   - flood runoff modeling
   - survival analysis
 license: MIT
-version: "1.3.0"
-doi: "10.5281/zenodo.25781840"
+version: "1.4.0"
+doi: "10.5281/zenodo.25890542"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25763470"
     description: "Zenodo concept DOI representing all versions of BASICs"
   - type: doi
+    value: "10.5281/zenodo.25890542"
+    description: "Zenodo archive for release v1.4.0"
+  - type: doi
     value: "10.5281/zenodo.25781840"
-    description: "Zenodo archive for release v1.3.0"
+    description: "Zenodo archive for prior release v1.3.0"
   - type: doi
     value: "10.5281/zenodo.25763471"
     description: "Zenodo archive for prior release v1.2.0"
-date-released: "2026-12-30"
+date-released: "2027-01-02"
