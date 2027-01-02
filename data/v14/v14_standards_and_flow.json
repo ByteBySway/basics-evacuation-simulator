@@ -4,6 +4,96 @@
     "test4_1m_door_flow_ps": 6.061,
     "test4_clear_s": 16.5,
     "test4_pass_le_133": false,
+    "test4_packed_peak_1s_ps": 11,
+    "test4_packed_max_single_tick": 6,
+    "test4_fullroom_2_5_pm2": {
+      "seeds": 10,
+      "room_area_m2": 40,
+      "floor_cells": 158,
+      "exit_cells": 2,
+      "density_p_m2": 2.5,
+      "mean_clear_s": 13.05,
+      "min_clear_s": 12.5,
+      "max_clear_s": 14,
+      "mean_flow_ps": 7.675,
+      "min_flow_ps": 7.143,
+      "max_flow_ps": 8,
+      "peak_1s_window_max_ps": 12,
+      "max_single_tick_evac": 6,
+      "pass_whole_period_le_133": false,
+      "runs": [
+        {
+          "seed": 1,
+          "clear_s": 13,
+          "avg_flow_ps": 7.6923,
+          "peak_1s_ps": 11,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 2,
+          "clear_s": 12.5,
+          "avg_flow_ps": 8,
+          "peak_1s_ps": 11,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 3,
+          "clear_s": 12.5,
+          "avg_flow_ps": 8,
+          "peak_1s_ps": 10,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 4,
+          "clear_s": 12.5,
+          "avg_flow_ps": 8,
+          "peak_1s_ps": 10,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 5,
+          "clear_s": 13.5,
+          "avg_flow_ps": 7.4074,
+          "peak_1s_ps": 10,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 6,
+          "clear_s": 13.5,
+          "avg_flow_ps": 7.4074,
+          "peak_1s_ps": 11,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 7,
+          "clear_s": 12.5,
+          "avg_flow_ps": 8,
+          "peak_1s_ps": 12,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 8,
+          "clear_s": 14,
+          "avg_flow_ps": 7.1429,
+          "peak_1s_ps": 12,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 9,
+          "clear_s": 13.5,
+          "avg_flow_ps": 7.4074,
+          "peak_1s_ps": 10,
+          "max_single_tick": 6
+        },
+        {
+          "seed": 10,
+          "clear_s": 13,
+          "avg_flow_ps": 7.6923,
+          "peak_1s_ps": 11,
+          "max_single_tick": 6
+        }
+      ]
+    },
     "test9_10seed_mean": 1.236,
     "test9_10seed_min": 1.1,
     "test9_10seed_max": 1.405,
@@ -131,6 +221,96 @@
     "test4_1m_door_flow_ps": 1.282,
     "test4_clear_s": 78,
     "test4_pass_le_133": true,
+    "test4_packed_peak_1s_ps": 2,
+    "test4_packed_max_single_tick": 2,
+    "test4_fullroom_2_5_pm2": {
+      "seeds": 10,
+      "room_area_m2": 40,
+      "floor_cells": 158,
+      "exit_cells": 2,
+      "density_p_m2": 2.5,
+      "mean_clear_s": 75.55,
+      "min_clear_s": 75.5,
+      "max_clear_s": 76,
+      "mean_flow_ps": 1.324,
+      "min_flow_ps": 1.316,
+      "max_flow_ps": 1.325,
+      "peak_1s_window_max_ps": 2,
+      "max_single_tick_evac": 2,
+      "pass_whole_period_le_133": true,
+      "runs": [
+        {
+          "seed": 1,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 2,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 3,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 4,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 5,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 6,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 7,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 8,
+          "clear_s": 76,
+          "avg_flow_ps": 1.3158,
+          "peak_1s_ps": 2,
+          "max_single_tick": 1
+        },
+        {
+          "seed": 9,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        },
+        {
+          "seed": 10,
+          "clear_s": 75.5,
+          "avg_flow_ps": 1.3245,
+          "peak_1s_ps": 2,
+          "max_single_tick": 2
+        }
+      ]
+    },
     "test9_10seed_mean": 1.547,
     "test9_10seed_min": 1.468,
     "test9_10seed_max": 1.623,

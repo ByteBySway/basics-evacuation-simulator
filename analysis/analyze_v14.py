@@ -217,16 +217,28 @@ def main() -> None:
     std = json.loads((args.data_dir / "v14_standards_and_flow.json").read_text(encoding="utf-8"))
     fig, axes = plt.subplots(1, 3, figsize=(10.2, 3.1), dpi=300)
     ax = axes[0]
-    vals = [std["cap0"]["test4_1m_door_flow_ps"], std["cap13"]["test4_1m_door_flow_ps"]]
-    bars = ax.bar(["Unthrottled\n(cap = 0)", "SFPE Cap\n(1.3 p/s/m)"], vals, color=["#b03a2e", "#1e8449"], width=0.55, zorder=3)
+    labels4 = ["Unthrottled\n(cap = 0)", "SFPE Cap\n(1.3 p/s/m)"]
+    x4 = np.arange(2)
+    w4 = 0.34
+    packed_vals = [std["cap0"]["test4_1m_door_flow_ps"], std["cap13"]["test4_1m_door_flow_ps"]]
+    full_vals = [
+        std["cap0"]["test4_fullroom_2_5_pm2"]["mean_flow_ps"],
+        std["cap13"]["test4_fullroom_2_5_pm2"]["mean_flow_ps"],
+    ]
+    b_pk = ax.bar(x4 - w4 / 2, packed_vals, width=w4, color=["#c0392b", "#27ae60"], alpha=0.88, label="Packed 4.0 p/m² (25 m²)", zorder=3)
+    b_fl = ax.bar(x4 + w4 / 2, full_vals, width=w4, color=["#7b241c", "#145a32"], alpha=0.95, label="Full-room 2.5 p/m² (40 m²)", zorder=3)
     ax.axhline(1.33, color="#222222", linestyle="--", linewidth=1.1, label="IMO/NIST limit (1.33 p/s)", zorder=4)
-    for b, v in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.18, f"{v:.2f} p/s", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    ax.set_ylim(0, 7.2)
-    ax.set_ylabel("Mean Exit Flow (p/s)", fontsize=8.0)
-    ax.set_title("(a) NIST Verif.5.2 / IMO Test 4\n(1.0 m doorway, 100 agents)", fontsize=8.3, fontweight="bold")
+    for bars_grp in (b_pk, b_fl):
+        for b in bars_grp:
+            v = b.get_height()
+            ax.text(b.get_x() + b.get_width() / 2, v + 0.16, f"{v:.2f}", ha="center", va="bottom", fontsize=6.6, fontweight="bold")
+    ax.set_xticks(x4)
+    ax.set_xticklabels(labels4, fontsize=7.6)
+    ax.set_ylim(0, 9.1)
+    ax.set_ylabel("Whole-Period Mean Flow (p/s)", fontsize=7.8)
+    ax.set_title("(a) Test 4: Packed vs. Full-Room\n(1.0 m door, 100 agents; peak 1 s = 2 p/s)", fontsize=7.8, fontweight="bold")
     ax.grid(axis="y", color="#e6e6e6", linewidth=0.6, zorder=0)
-    ax.legend(fontsize=6.8, frameon=True, facecolor="white")
+    ax.legend(fontsize=6.0, frameon=True, facecolor="white", loc="upper right")
 
     ax = axes[1]
     ax.axhspan(1.6, 2.4, color="#d4efdf", alpha=0.75, zorder=1, label="Target band (1.6-2.4×)")
