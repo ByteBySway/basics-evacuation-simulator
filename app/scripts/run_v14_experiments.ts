@@ -468,8 +468,9 @@ for (const cap of [0, 1.3]) {
     });
   }
 
-  // Weidmann corridor FD (only cap=0 or cap=1.3 — 4.0 m open end)
+  // Weidmann corridor FD (4.0 m open end; unfiltered speed & both local and macroscopic densities)
   const fd: Record<string, unknown>[] = [];
+  const corrAreaM2 = 40 * 14 * 0.5 * 0.5; // x=8..47 (40 cols) x y=12..25 (14 rows) x 0.25 m^2/cell = 140.0 m^2
   for (const nAgents of [60, 100, 140, 180, 220, 260, 300, 360]) {
     const gf = buildGridRows('#');
     setRect(gf, 8, 12, 48, 25, '.');
@@ -485,25 +486,52 @@ for (const cap of [0, 1.3]) {
       { routingPolicy: 'dynamic', densityNormalization: 'walkable_only', exitSpecificFlowPsPerM: cap },
       spf
     );
-    let speedSamples = 0, speedCount = 0, densitySamples = 0, densitySum = 0;
+    const sM = 0.5;
+    const dtS = 0.5;
+    let sumFwd = 0, sum2d = 0, cntAll = 0, negDx = 0, nonzeroDy = 0;
+    let densitySum = 0, activeBoxSum = 0, measTicks = 0;
     for (let t = 1; t <= 40 && !sf.isStopped; t++) {
       const prevX = sf.agents.map((a) => (a.status === 'active' ? a.x : -1));
+      const prevY = sf.agents.map((a) => (a.status === 'active' ? a.y : -1));
       sf.step();
       if (t >= 6 && t <= 24) {
+        let activeInBox = 0;
         for (let i = 0; i < sf.agents.length; i++) {
-          if (prevX[i] >= 0 && sf.agents[i].status === 'active') {
-            const dx = sf.agents[i].x - prevX[i];
-            if (dx >= 0) { speedSamples += dx; speedCount++; }
-            densitySum += sf.grid.localDensity[sf.agents[i].y * GRID_WIDTH + sf.agents[i].x];
-            densitySamples++;
+          const a = sf.agents[i];
+          if (a.status === 'active' && a.x >= 8 && a.x <= 47 && a.y >= 12 && a.y <= 25) activeInBox++;
+          if (prevX[i] >= 0 && a.status === 'active') {
+            const dx = a.x - prevX[i];
+            const dy = a.y - prevY[i];
+            if (dx < 0) negDx++;
+            if (dy !== 0) nonzeroDy++;
+            sumFwd += (dx * sM) / dtS;
+            sum2d += (Math.hypot(dx, dy) * sM) / dtS;
+            cntAll++;
+            densitySum += sf.grid.localDensity[a.y * GRID_WIDTH + a.x];
           }
         }
+        activeBoxSum += activeInBox;
+        measTicks++;
       }
     }
-    const rho = densitySamples > 0 ? densitySum / densitySamples : 0;
-    const vObs = speedCount > 0 ? speedSamples / speedCount : 0;
-    const vW = rho > 0.01 && rho < 5.4 ? 1.34 * (1 - Math.exp(-1.913 * (1 / rho - 1 / 5.4))) : 0;
-    fd.push({ n: nAgents, rho: Number(rho.toFixed(4)), v_obs: Number(vObs.toFixed(4)), v_weidmann: Number(vW.toFixed(4)) });
+    const rhoLocal = cntAll > 0 ? densitySum / cntAll : 0;
+    const rhoMacro = measTicks > 0 ? activeBoxSum / measTicks / corrAreaM2 : 0;
+    const vFwd = cntAll > 0 ? sumFwd / cntAll : 0;
+    const v2d = cntAll > 0 ? sum2d / cntAll : 0;
+    const vWLocal = rhoLocal > 0.01 && rhoLocal < 5.4 ? 1.34 * (1 - Math.exp(-1.913 * (1 / rhoLocal - 1 / 5.4))) : 0;
+    const vWMacro = rhoMacro > 0.01 && rhoMacro < 5.4 ? 1.34 * (1 - Math.exp(-1.913 * (1 / rhoMacro - 1 / 5.4))) : 0;
+    fd.push({
+      n: nAgents,
+      rho: Number(rhoLocal.toFixed(4)),
+      rho_macro: Number(rhoMacro.toFixed(4)),
+      v_obs: Number(v2d.toFixed(4)),
+      v_fwd: Number(vFwd.toFixed(4)),
+      v_weidmann: Number(vWLocal.toFixed(4)),
+      v_weidmann_macro: Number(vWMacro.toFixed(4)),
+      samples_total: cntAll,
+      samples_neg_dx: negDx,
+      samples_nonzero_dy: nonzeroDy,
+    });
   }
 
   stdOut[key] = {
