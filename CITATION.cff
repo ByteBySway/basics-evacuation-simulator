@@ -25,11 +25,14 @@ keywords:
   - survival analysis
 license: MIT
 version: "1.4.1"
-doi: "10.5281/zenodo.25763470"
+doi: "10.5281/zenodo.25894867"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25763470"
-    description: "Zenodo concept DOI representing all versions of BASICs (use version DOI once v1.4.1 is minted)"
+    description: "Zenodo concept DOI representing all versions of BASICs"
+  - type: doi
+    value: "10.5281/zenodo.25894867"
+    description: "Zenodo archive for release v1.4.1 (tag 0f245ed)"
   - type: doi
     value: "10.5281/zenodo.25890542"
     description: "Zenodo archive for prior release v1.4.0 (tag 4ff18f8)"
