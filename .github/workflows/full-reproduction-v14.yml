@@ -1,4 +1,4 @@
-name: Full Clean-Clone Reproduction (v1.4.1)
+name: Full Clean-Clone Reproduction (v1.4.2)
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
           (cd app && npm ci)
           python -m pip install --upgrade pip && pip install -r analysis/requirements.txt
 
-      - name: Run 6,000 v1.4.0 simulation runs and standards suite into /tmp/basics_v14_regen
+      - name: Run 6,000 v1.4.x simulation runs and standards suite into /tmp/basics_v14_regen
         working-directory: app
         run: |
           mkdir -p /tmp/basics_v14_regen
@@ -149,15 +149,15 @@ jobs:
               print(f"[PASS] Regenerated valid PNG: {name} ({len(data)} bytes)")
           PY
 
-      - name: Verify committed v1.4.0 and core/v1.3.0 SHA-256 manifests
+      - name: Verify committed v1.4.x and core/v1.3.0 SHA-256 manifests
         run: |
           python analysis/verify_checksums.py --verify
           python analysis/verify_checksums.py --v14 --verify
 
-      - name: Upload v1.4.0 reproduction audit report
+      - name: Upload v1.4.2 reproduction audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v14-reproduction-audit
+          name: v142-reproduction-audit
           path: /tmp/v14_reproduction_audit.json
           retention-days: 90
