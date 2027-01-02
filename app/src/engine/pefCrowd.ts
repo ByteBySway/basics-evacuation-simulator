@@ -166,6 +166,8 @@ export function evaluateCellPotential(
  * Agents evaluate all 8 Moore directions using shared NEIGHBORS, isCellTraversable,
  * and isDiagonalBlockedForAgent (OR rule) with sqrt(2) diagonal step scaling via moveBudget.
  */
+const exitCreditByGrid = new WeakMap<object, Float32Array>();
+
 export function stepCrowdAgents(
   grid: GridState,
   agents: Agent[],
@@ -175,13 +177,36 @@ export function stepCrowdAgents(
   tick: number,
   rng: SeededRNG,
   orderBuffer: Int32Array,
-  cellSizeMeters = 0.5
+  cellSizeMeters = 0.5,
+  tickSeconds = 0.5
 ): { evacuatedThisTick: number; trappedThisTick: number; meanHazard: number; congestedCount: number } {
   const { cellType, crowdCount, hazard, exitOpen, localDensity } = grid;
   const hCrit = params.hCrit;
   const count = agents.length;
   const maxGridDensity = 1 / (cellSizeMeters * cellSizeMeters);
   const congestionCutoff = 0.44 * maxGridDensity;
+
+  // Optional exit throughput cap: each open sink cell accrues fractional 'entry credit'
+  // at (specific flow [p/s/m] x cell width [m] x tick [s]) and admits one agent per whole credit.
+  // Capping at 1 + min(perTick, 0.9999) preserves fractional remainders across ticks so the
+  // long-run flow matches flowCap while keeping at most one admission per cell per tick (< 2.0).
+  const flowCap = params.exitSpecificFlowPsPerM ?? 0;
+  let exitCredit: Float32Array | null = null;
+  if (flowCap > 0) {
+    exitCredit = exitCreditByGrid.get(grid) ?? null;
+    if (!exitCredit) {
+      exitCredit = new Float32Array(cellType.length);
+      exitCredit.fill(1);
+      exitCreditByGrid.set(grid, exitCredit);
+    }
+    const perTick = flowCap * cellSizeMeters * tickSeconds;
+    const creditCap = 1 + Math.min(perTick, 0.9999);
+    for (let i = 0; i < cellType.length; i++) {
+      if (isEvacuationSink(cellType[i]) && exitOpen[i] === 1) {
+        exitCredit[i] = Math.min(creditCap, exitCredit[i] + perTick);
+      }
+    }
+  }
 
   for (let i = 0; i < count; i++) {
     orderBuffer[i] = i;
@@ -198,8 +223,6 @@ export function stepCrowdAgents(
     const a = agents[orderBuffer[k]];
     if (a.status !== 'active') continue;
 
-    a.prevX = a.x;
-    a.prevY = a.y;
     const curIdx = a.y * GRID_WIDTH + a.x;
     const curHazard = hazard[curIdx];
     hazardSum += curHazard;
@@ -242,6 +265,7 @@ export function stepCrowdAgents(
 
         const nIdx = ny * GRID_WIDTH + nx;
         const isOpenSink = isEvacuationSink(cellType[nIdx]) && exitOpen[nIdx] === 1;
+        if (isOpenSink && exitCredit && exitCredit[nIdx] < 1) continue;
         const canEnter = crowdCount[nIdx] === 0 || isOpenSink;
         if (!canEnter) continue;
 
@@ -259,11 +283,14 @@ export function stepCrowdAgents(
         const nx = escapeIdx % GRID_WIDTH;
         const ny = (escapeIdx - nx) / GRID_WIDTH;
         crowdCount[curIdx] = Math.max(0, crowdCount[curIdx] - 1);
+        a.prevX = a.x;
+        a.prevY = a.y;
         a.x = nx;
         a.y = ny;
         a.lastStepTick = tick;
         a.moveBudget = Math.max(-0.5, a.moveBudget - escapeDist);
         if (isEvacuationSink(cellType[escapeIdx]) && exitOpen[escapeIdx] === 1 && hazard[escapeIdx] < hCrit) {
+          if (exitCredit) exitCredit[escapeIdx] -= 1;
           a.status = 'evacuated';
           a.evacuatedAtTick = tick;
           a.congested = false;
@@ -331,6 +358,12 @@ export function stepCrowdAgents(
         continue;
       }
 
+      if (exitCredit && isEvacuationSink(cellType[nIdx]) && exitOpen[nIdx] === 1 && exitCredit[nIdx] < 1) {
+        // Exit throughput cap: no entry credit yet, agent queues at the door
+        blockedBetterNeighbor = true;
+        continue;
+      }
+
       // Small deterministic jitter avoids directional tie bias on symmetric corridors
       const jitter = (rng.next() - 0.5) * 0.02;
       // Mild hysteresis discourages immediate 2-cell back-and-forth oscillation
@@ -348,6 +381,8 @@ export function stepCrowdAgents(
       const nx = bestIdx % GRID_WIDTH;
       const ny = (bestIdx - nx) / GRID_WIDTH;
       crowdCount[curIdx] = Math.max(0, crowdCount[curIdx] - 1);
+      a.prevX = a.x;
+      a.prevY = a.y;
       a.x = nx;
       a.y = ny;
       a.moveBudget -= bestStepDist;
@@ -355,6 +390,7 @@ export function stepCrowdAgents(
       a.congested = localDensity[bestIdx] >= congestionCutoff;
 
       if (isEvacuationSink(cellType[bestIdx]) && exitOpen[bestIdx] === 1) {
+        if (exitCredit) exitCredit[bestIdx] -= 1;
         a.status = 'evacuated';
         a.evacuatedAtTick = tick;
         a.congested = false;

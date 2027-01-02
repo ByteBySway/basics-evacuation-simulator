@@ -60,6 +60,8 @@ export interface SimulationParams {
   fireSpreadRate: number;   // Fire spread base coefficient
   routingPolicy?: RoutingPolicy;
   densityNormalization?: DensityNormalization;
+  /** Optional exit throughput cap in persons/s per metre of exit width. 0/undefined = unthrottled (v1.3.0 behaviour). */
+  exitSpecificFlowPsPerM?: number;
 }
 
 export interface ScenarioDefinition {

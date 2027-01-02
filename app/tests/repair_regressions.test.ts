@@ -499,4 +499,109 @@ describe('BASICs repair & hardening regression tests', () => {
     expect(sim.agents[0].status).toBe('evacuated');
     expect(sim.agents[0].evacuatedAtTick).toBe(50); // 25.0 m at 1.0 m/s = 25.0 s (50 ticks)
   });
+
+  it('preserves prevX/prevY across non-moving ticks so the 0.22 backtracking penalty activates', () => {
+    const g = blankGrid(CellType.FLOOR);
+    const phi = new Float32Array(GRID_WIDTH * GRID_HEIGHT).fill(10);
+    // Agent at (10,10) previously stepped from (9,10); (9,10) is slightly better (-0.10 slope)
+    // than (11,10) (-0.00 slope), so WITHOUT the 0.22 penalty it would bounce back to (9,10).
+    // Even after a wait tick (moveBudget < 1.0), prevX/prevY MUST remain (9,10).
+    phi[10 * GRID_WIDTH + 10] = 10.0;
+    phi[10 * GRID_WIDTH + 9] = 9.9;
+    phi[10 * GRID_WIDTH + 11] = 10.0;
+    for (let y = 0; y < GRID_HEIGHT; y++) {
+      for (let x = 0; x < GRID_WIDTH; x++) {
+        if (y !== 10 || x < 9 || x > 11) {
+          g.cellType[y * GRID_WIDTH + x] = CellType.WALL;
+        }
+      }
+    }
+    const agent: Agent = {
+      id: 0,
+      x: 10,
+      y: 10,
+      prevX: 9,
+      prevY: 10,
+      speed: 0.6,
+      moveBudget: 0.0, // First tick waits (0.6 < 1.0), second tick moves (1.2 >= 1.0)
+      reactionDelay: 0,
+      status: 'active',
+      evacuatedAtTick: null,
+      lastStepTick: 0,
+      congested: false,
+    };
+    g.crowdCount[10 * GRID_WIDTH + 10] = 1;
+    const rng = new SeededRNG(42);
+    const order = new Int32Array(1);
+    const baseParams = { ...BUNDLED_SCENARIOS[0].defaultParams, hCrit: 0.9 };
+
+    // Tick 1: agent waits (moveBudget = 0.6 < 1.0)
+    stepCrowdAgents(g, [agent], phi, baseParams, 'dynamic', 1, rng, order, 0.5, 0.5);
+    expect(agent.x).toBe(10);
+    expect(agent.prevX).toBe(9);
+    expect(agent.prevY).toBe(10);
+
+    // Tick 2: agent moves; backPenalty (0.22) outweighs 0.10 slope gain to (9,10), choosing (11,10)
+    stepCrowdAgents(g, [agent], phi, baseParams, 'dynamic', 2, rng, order, 0.5, 0.5);
+    expect(agent.x).toBe(11);
+    expect(agent.prevX).toBe(10);
+    expect(agent.prevY).toBe(10);
+  });
+
+  it('throttles doorway flow accurately near exitSpecificFlowPsPerM (<= 1.33 p/s IMO cap at 1.3 p/s/m)', () => {
+    const g = Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill('#'));
+    for (let y = 10; y <= 19; y++) {
+      for (let x = 10; x <= 25; x++) g[y][x] = '.';
+    }
+    g[14][25] = 'E';
+    g[15][25] = 'E'; // 1.0 m doorway (2 cells x 0.5 m)
+    const spawns: { x: number; y: number; speed: number; reactionDelay: number }[] = [];
+    for (let y = 10; y <= 19; y++) {
+      for (let x = 10; x <= 19; x++) spawns.push({ x, y, speed: 1.0, reactionDelay: 0 });
+    }
+    const sc = validateScenario({
+      id: 'door_cap_test',
+      name: 'Door Cap Test',
+      subtitle: '1.0 m doorway capacity check',
+      hazardMode: 'fire',
+      width: GRID_WIDTH,
+      height: GRID_HEIGHT,
+      cellSizeMeters: 0.5,
+      tickSeconds: 0.5,
+      defaultAgents: 100,
+      defaultParams: {
+        agentCount: 100,
+        alpha: 0,
+        beta: 0.5,
+        lambda: 0,
+        mu: 1.0,
+        hCrit: 0.72,
+        rerouteInterval: 4,
+        rainRate: 0,
+        gamma: 0.08,
+        windX: 0,
+        windY: 0,
+        fireSpreadRate: 0,
+      },
+      layout: g.map((r) => r.join('')),
+      elevation: Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0)),
+      drainageOrFuel: Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0)),
+      initialHazards: [],
+      maxTicks: 400,
+    });
+
+    const capped = new SimulationInstance(
+      sc,
+      'dynamic',
+      9,
+      { routingPolicy: 'dynamic', densityNormalization: 'walkable_only', exitSpecificFlowPsPerM: 1.3 },
+      spawns
+    );
+    while (!capped.isStopped) capped.step();
+    expect(capped.evacuatedCount).toBe(100);
+    const totalSeconds = (capped.t100Tick ?? 400) * 0.5;
+    const flowPs = 100 / totalSeconds;
+    expect(flowPs).toBeLessThanOrEqual(1.33);
+    expect(flowPs).toBeGreaterThanOrEqual(1.1);
+  });
 });
