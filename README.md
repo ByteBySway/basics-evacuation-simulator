@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/TypeScript_5.7-161b22?style=flat-square&logo=typescript&logoColor=c9a66b" alt="TypeScript" />
   <img src="https://img.shields.io/badge/React_19-161b22?style=flat-square&logo=react&logoColor=c9a66b" alt="React" />
   <img src="https://img.shields.io/badge/Vite_6-161b22?style=flat-square&logo=vite&logoColor=c9a66b" alt="Vite" />
-  <img src="https://img.shields.io/badge/Tests_30_Passing-161b22?style=flat-square&logo=vitest&logoColor=c9a66b" alt="Vitest" />
+  <img src="https://img.shields.io/badge/Tests_33_Passing-161b22?style=flat-square&logo=vitest&logoColor=c9a66b" alt="Vitest" />
 </p>
 
 <p align="center">
@@ -68,14 +68,14 @@ These timings are **hardware-dependent headless engine averages** excluding Canv
 
 | Directory | Description |
 | :--- | :--- |
-| `app/` | Vite + React + TypeScript simulation engine, 30-test Vitest suite (`16` engine + `14` regression), benchmark, verification-standard & `v1.3.0` fair/unseen experiment scripts, and `benchmark_results.csv` (600 runs). |
-| `data/` | Core 3,600 supplementary CSVs (`ablation_5mode.csv`, sweeps, `val_holdout_seeds.csv`), `v1.3.0` extension CSVs (`v13_fair_baselines.csv`, `v13_unseen_layouts.csv`, `v13_density_ab.csv`, `v13_verification_standards.csv`, `v13_flow_density.csv`, `v13_jupedsim_comparison.csv`, `v13_basics_zero_hazard.csv`), synthetic verification CSVs, and `CHECKSUMS.sha256` (`31` tracked artifacts). |
-| `analysis/` | Python statistical analysis (`survival_analysis.py`), figure generator (`generate_figures.py`), dataset validator (`validate_datasets.py`), strict manifest verifier (`verify_checksums.py`), deterministic reproduction comparator (`compare_reproduction.py`), standalone R cross-check (`crosscheck_r_survival.R` + `compare_r_crosscheck.py`), unit/regression tests (`test_statistics.py`), `survival_stats.json`, `dataset_audit.json`, CSV tables (including `table_v13_*` and `table_v12_vs_v13_diff.csv`), and Figures 3-7. |
+| `app/` | Vite + React + TypeScript simulation engine, 33-test Vitest suite (`16` engine + `17` regression), benchmark, verification-standard, `v1.3.0` & portable `v1.4.0` (`run_v14_experiments.ts --out-dir`) experiment scripts, and `benchmark_results.csv` (600 runs). |
+| `data/` | Core 3,600 supplementary CSVs, `v1.3.0` extension CSVs, synthetic verification CSVs, `CHECKSUMS.sha256` (`31` tracked artifacts), plus `data/v14/` containing the `6,000` `v1.4.0` simulation runs using matched seed sets, `v14_standards_and_flow.json`, and `data/v14/CHECKSUMS.sha256` (`9` tracked artifacts). |
+| `analysis/` | Python statistical analysis (`survival_analysis.py`, portable `analyze_v14.py`), figure generator (`generate_figures.py`), dataset validator (`validate_datasets.py`), strict manifest verifier (`verify_checksums.py` supporting `--verify` and `--v14 --verify`), deterministic reproduction comparator (`compare_reproduction.py`), standalone R cross-check (`crosscheck_r_survival.R` + `compare_r_crosscheck.py`), unit/regression tests (`test_statistics.py`), `survival_stats.json`, `v14_summary_stats.json`, `dataset_audit.json`, CSV tables, and Figures 3-7 + `fig_v14_*.png`. |
 | `validation/` | External simulator comparison runner (`jupedsim_compare.py` using `JuPedSim 1.4.3`). |
-| `supplementary/` | `PRE_REGISTRATION_v1.3.0.md`, `REPRODUCTION_GUIDE.md`, `DATA_DICTIONARY.md`, `ENVIRONMENT.md`, `AUDIT_REPORT.md`, `RELEASE_NOTES_v1.3.0.md`, canonical `v1.2.0` reproduction record `full_reproduction_audit_addcffd.json`, and R cross-check records (`r_survival_crosscheck.json`, `r_session_info.txt`). |
+| `supplementary/` | `PRE_REGISTRATION_v1.3.0.md`, `REPRODUCTION_GUIDE.md`, `DATA_DICTIONARY.md`, `ENVIRONMENT.md`, `AUDIT_REPORT.md`, `RELEASE_NOTES_v1.3.0.md`, `RELEASE_NOTES_v1.4.0.md`, canonical `v1.2.0` reproduction record `full_reproduction_audit_addcffd.json`, and R cross-check records (`r_survival_crosscheck.json`, `r_session_info.txt`). |
 | `docs-site/` | Static interactive documentation site deployed at `basics-escape.vercel.app`. |
 | `video/` | HyperFrames 90-second product demo, editable GSAP/HTML scene compositions, narration script, and synchronized `.srt` subtitles. |
-| `.github/workflows/` | Automated CI (`ci.yml`) and manually triggered clean-clone full reproduction (`full-reproduction.yml`). |
+| `.github/workflows/` | Automated CI (`ci.yml`) and manually triggered clean-clone full reproduction workflows (`full-reproduction.yml` and `full-reproduction-v14.yml`). |
 
 ## Experimental Design & Research Data
 

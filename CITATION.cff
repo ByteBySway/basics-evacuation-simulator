@@ -5,13 +5,17 @@ type: software
 authors:
   - family-names: Kabisatpathy
     given-names: Suryansh
-    affiliation: "Kendriya Vidyalaya Sangathan"
+    affiliation: "PM SHRI Kendriya Vidyalaya Dhenkanal, Dhenkanal, Odisha, India"
+    email: "suryansh717412@gmail.com"
+    orcid: "https://orcid.org/0009-0004-7958-6768"
   - family-names: Nayak
     given-names: Swayangjeet
-    affiliation: "Kendriya Vidyalaya Sangathan"
+    affiliation: "PM SHRI Kendriya Vidyalaya Bhawanipatna, Bhawanipatna, Odisha, India"
+    email: "swayangjeet80@gmail.com"
+    orcid: "https://orcid.org/0009-0007-2972-6947"
 repository-code: "https://github.com/Suryansh7174/basics-evacuation-simulator"
 url: "https://basics-app-deploy.vercel.app/"
-abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible synthetic Monte Carlo datasets (4,200 core simulation execution rows across 3,425 unique configurations, 4,200 v1.3.0 fair-baseline, post-fix unseen-layout, and density-normalization A/B runs, 34 synthetic verification rows, and 42 verification-standard, flow-density, and external JuPedSim 1.4.3 comparison rows) and Python/R survival-analysis scripts. In the committed reference benchmark (app/benchmark_results.csv), mean headless per-tick engine compute is 0.343-0.436 ms/tick in dynamic mode (excluding Canvas rendering and browser IPC)."
+abstract: "Offline-first, zero-backend evacuation simulation engine coupling a discrete hazard cellular automaton (indoor fire/smoke and elevation-driven flood runoff), periodically recomputed snapshot-based dynamic-weight reverse multi-source Dijkstra routing, an isotropic potential energy field (PEF) crowd CA, and an offline 360x240->60x40 floorplan computer-vision importer, together with reproducible synthetic Monte Carlo datasets (4,200 core simulation execution rows across 3,425 unique configurations, 4,200 v1.3.0 fair-baseline, post-fix unseen-layout, and density-normalization A/B runs, 6,000 v1.4.0 simulation runs using matched seed sets comparing backtrack-fixed unthrottled and 1.3 p/s/m doorway-capped modes staged on main pending v1.4.0 Zenodo deposit, 34 synthetic verification rows, and verification-standard, flow-density, and JuPedSim 1.4.3 comparison outputs) and Python/R survival-analysis scripts. In the committed reference benchmark (app/benchmark_results.csv), mean headless per-tick engine compute is 0.343-0.436 ms/tick in dynamic mode (excluding Canvas rendering and browser IPC)."
 keywords:
   - cellular automata
   - crowd evacuation

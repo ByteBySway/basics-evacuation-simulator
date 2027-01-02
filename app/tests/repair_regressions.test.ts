@@ -604,4 +604,70 @@ describe('BASICs repair & hardening regression tests', () => {
     expect(flowPs).toBeLessThanOrEqual(1.33);
     expect(flowPs).toBeGreaterThanOrEqual(1.1);
   });
+
+  it('documents initial 1-credit burst allowance and enforces steady-state short-window door rate', () => {
+    const g = blankGrid(CellType.WALL);
+    // 1.0 m doorway (2 open sink cells at (25,14) and (25,15)) fed by a packed queue of 20 agents
+    for (let y = 12; y <= 17; y++) {
+      for (let x = 22; x <= 24; x++) {
+        g.cellType[y * GRID_WIDTH + x] = CellType.FLOOR;
+      }
+    }
+    g.cellType[14 * GRID_WIDTH + 25] = CellType.EXIT;
+    g.cellType[15 * GRID_WIDTH + 25] = CellType.EXIT;
+    g.exitOpen[14 * GRID_WIDTH + 25] = 1;
+    g.exitOpen[15 * GRID_WIDTH + 25] = 1;
+
+    const phi = new Float32Array(GRID_WIDTH * GRID_HEIGHT).fill(100);
+    for (let y = 12; y <= 17; y++) {
+      for (let x = 22; x <= 24; x++) {
+        phi[y * GRID_WIDTH + x] = Math.abs(25 - x) + Math.abs(y - 14.5) * 0.2;
+      }
+    }
+    phi[14 * GRID_WIDTH + 25] = 0;
+    phi[15 * GRID_WIDTH + 25] = 0;
+
+    const agents: Agent[] = [];
+    let id = 0;
+    for (let x = 24; x >= 22; x--) {
+      for (let y = 12; y <= 17; y++) {
+        agents.push({
+          id: id++,
+          x,
+          y,
+          prevX: x,
+          prevY: y,
+          speed: 2.0,
+          moveBudget: 1.0,
+          reactionDelay: 0,
+          status: 'active',
+          evacuatedAtTick: null,
+          lastStepTick: 0,
+          congested: false,
+        });
+        g.crowdCount[y * GRID_WIDTH + x] = 1;
+      }
+    }
+
+    const rng = new SeededRNG(7);
+    const order = new Int32Array(agents.length);
+    const params = {
+      ...BUNDLED_SCENARIOS[0].defaultParams,
+      hCrit: 0.9,
+      exitSpecificFlowPsPerM: 1.3,
+    };
+
+    const perTickEvac: number[] = [];
+    for (let tick = 1; tick <= 11; tick++) {
+      const res = stepCrowdAgents(g, agents, phi, params, 'dynamic', tick, rng, order, 0.5, 0.5);
+      perTickEvac.push(res.evacuatedThisTick);
+    }
+
+    // Tick 1 allows the initial burst: 1 credit per open sink cell -> exactly 2 agents immediately
+    expect(perTickEvac[0]).toBe(2);
+    // Steady-state 10-tick window (5.0 s, ticks 2..11) at 1.3 p/s/m x 1.0 m nominal width = 6.5 expected credits -> at most 7 admissions
+    const steadyAdmissions = perTickEvac.slice(1).reduce((a, b) => a + b, 0);
+    expect(steadyAdmissions).toBeLessThanOrEqual(7);
+    expect(steadyAdmissions).toBeGreaterThanOrEqual(5);
+  });
 });

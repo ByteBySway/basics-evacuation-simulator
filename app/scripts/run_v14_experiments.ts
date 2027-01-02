@@ -20,7 +20,21 @@ const S1_BASE = 202627;
 const S2_BASE = 900001;
 const SEED_STRIDE = 7919;
 
-const OUT_DIR = path.resolve('/home/antigravity/basics_research_paper_v14/data_v14');
+const rawArgs = process.argv.slice(2);
+let outDirArg: string | null = null;
+let sliceArg = 'all';
+for (let i = 0; i < rawArgs.length; i++) {
+  if (rawArgs[i] === '--out-dir' && rawArgs[i + 1]) {
+    outDirArg = rawArgs[i + 1];
+    i++;
+  } else if (rawArgs[i].startsWith('--out-dir=')) {
+    outDirArg = rawArgs[i].slice('--out-dir='.length);
+  } else if (!rawArgs[i].startsWith('--')) {
+    sliceArg = rawArgs[i];
+  }
+}
+
+const OUT_DIR = path.resolve(outDirArg ?? path.join(process.cwd(), '../data/v14'));
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const FROZEN_UNIVERSAL_PARAMS: Partial<SimulationParams> = {
@@ -172,7 +186,7 @@ function writeCsv(filename: string, rows: Record<string, string | number>[]): vo
   console.log(`Wrote ${rows.length} rows -> ${outPath}`);
 }
 
-const ONLY = process.argv[2] ?? 'all';
+const ONLY = sliceArg;
 
 for (const cap of [0, 1.3]) {
   const tag = cap === 0 ? 'cap0' : 'cap13';

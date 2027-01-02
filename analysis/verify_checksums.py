@@ -42,6 +42,18 @@ TRACKED_ARTIFACTS = [
     "supplementary/r_session_info.txt",
 ]
 
+V14_TRACKED_ARTIFACTS = [
+    "data/v14/v14_fair_baselines_cap0.csv",
+    "data/v14/v14_fair_baselines_cap13.csv",
+    "data/v14/v14_unseen_layouts_cap0.csv",
+    "data/v14/v14_unseen_layouts_cap13.csv",
+    "data/v14/v14_standards_and_flow.json",
+    "analysis/v14_summary_stats.json",
+    "analysis/figures/fig_v14_fair_comparison.png",
+    "analysis/figures/fig_v14_standards_and_cap.png",
+    "analysis/figures/fig_v14_weidmann_bottleneck.png",
+]
+
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 TEXT_SUFFIXES = {".csv", ".json", ".md", ".txt"}
 
@@ -131,10 +143,16 @@ def verify_manifest(
     return len(seen)
 
 
-def write_manifest(root: Path, manifest_path: Path | None = None) -> int:
+def write_manifest(
+    root: Path,
+    manifest_path: Path | None = None,
+    artifacts: list[str] | None = None,
+) -> int:
     mpath = manifest_path or (root / "data" / "CHECKSUMS.sha256")
+    artifact_list = artifacts if artifacts is not None else TRACKED_ARTIFACTS
+    mpath.parent.mkdir(parents=True, exist_ok=True)
     out_lines = []
-    for rel in TRACKED_ARTIFACTS:
+    for rel in artifact_list:
         p = root / rel
         if not p.exists():
             raise FileNotFoundError(f"Missing artifact for checksum: {rel}")
@@ -145,18 +163,26 @@ def write_manifest(root: Path, manifest_path: Path | None = None) -> int:
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
-    manifest_path = root / "data" / "CHECKSUMS.sha256"
+    is_v14 = "--v14" in sys.argv
+    if is_v14:
+        manifest_path = root / "data" / "v14" / "CHECKSUMS.sha256"
+        artifacts = V14_TRACKED_ARTIFACTS
+        label = "v1.4.0"
+    else:
+        manifest_path = root / "data" / "CHECKSUMS.sha256"
+        artifacts = TRACKED_ARTIFACTS
+        label = "core/v1.3.0"
 
     if "--verify" in sys.argv:
-        count = verify_manifest(root, manifest_path)
+        count = verify_manifest(root, manifest_path, expected_artifacts=artifacts)
         print(
-            f"Verified {count}/{len(TRACKED_ARTIFACTS)} SHA-256 checksums "
+            f"Verified {count}/{len(artifacts)} {label} SHA-256 checksums "
             "(complete manifest coverage, no duplicates, no unexpected paths)."
         )
         return
 
-    count = write_manifest(root, manifest_path)
-    print(f"Wrote {count} SHA-256 checksums -> {manifest_path}")
+    count = write_manifest(root, manifest_path, artifacts=artifacts)
+    print(f"Wrote {count} {label} SHA-256 checksums -> {manifest_path}")
 
 
 if __name__ == "__main__":
