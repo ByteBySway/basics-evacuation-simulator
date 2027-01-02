@@ -126,6 +126,7 @@ def main() -> None:
     root = Path(__file__).resolve().parent.parent
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", type=Path, default=root / "data" / "v14")
+    ap.add_argument("--jupedsim-csv", type=Path, default=root / "data" / "v13_jupedsim_comparison.csv")
     ap.add_argument("--out-stats", type=Path, default=root / "analysis" / "v14_summary_stats.json")
     ap.add_argument("--fig-dir", type=Path, default=root / "analysis" / "figures")
     args = ap.parse_args()
@@ -255,13 +256,16 @@ def main() -> None:
     ax.legend(fontsize=6.8, frameon=True, facecolor="white", loc="upper left")
 
     ax = axes[2]
-    vals3 = [std["cap0"]["zero_hazard_crowd_hall_t95_mean"], std["cap13"]["zero_hazard_crowd_hall_t95_mean"], 126.2]
+    with args.jupedsim_csv.open(encoding="utf-8") as jf:
+        jps_t95 = [float(r["t95_seconds"]) for r in csv.DictReader(jf)]
+    jps_mean = float(np.mean(jps_t95))
+    vals3 = [std["cap0"]["zero_hazard_crowd_hall_t95_mean"], std["cap13"]["zero_hazard_crowd_hall_t95_mean"], jps_mean]
     bars3 = ax.bar(["BASICs\n(cap = 0)", "BASICs\n(1.3 p/s/m)", "JuPedSim\n1.4.3"], vals3, color=["#1b4f72", "#d35400", "#5d6d7e"], width=0.58, zorder=3)
     for b, v in zip(bars3, vals3):
         ax.text(b.get_x() + b.get_width() / 2, v + 3.0, f"{v:.1f} s", ha="center", va="bottom", fontsize=7.6, fontweight="bold")
     ax.set_ylim(0, 150)
     ax.set_ylabel("Mean T₉₅ (seconds)", fontsize=8.0)
-    ax.set_title("(c) Zero-Hazard Crowd Hall\nvs. JuPedSim 1.4.3", fontsize=8.3, fontweight="bold")
+    ax.set_title("(c) Zero-Hazard Crowd Hall\nvs. JuPedSim 1.4.3 (CSV mean)", fontsize=8.1, fontweight="bold")
     ax.grid(axis="y", color="#e6e6e6", linewidth=0.6, zorder=0)
     plt.tight_layout(w_pad=1.8)
     fig.savefig(args.fig_dir / "fig_v14_standards_and_cap.png", bbox_inches="tight", dpi=300)
@@ -272,15 +276,17 @@ def main() -> None:
     fd0, fd1 = std["cap0"]["corridor_fd"], std["cap13"]["corridor_fd"]
     rho_grid = np.linspace(0.05, 5.2, 200)
     ax.plot(rho_grid, 1.34 * (1 - np.exp(-1.913 * (1.0 / rho_grid - 1.0 / 5.4))), color="#222222", linewidth=1.6, label="Weidmann (1993) Kladek", zorder=2)
-    ax.scatter([p["rho"] for p in fd0], [p["v_obs"] for p in fd0], color="#1b4f72", s=34, label="BASICs (cap = 0)", zorder=4)
-    ax.scatter([p["rho"] for p in fd1], [p["v_obs"] for p in fd1], color="#d35400", marker="^", s=36, label="BASICs (1.3 p/s/m)", zorder=5)
+    ax.scatter([p["rho"] for p in fd0], [p["v_obs"] for p in fd0], color="#1b4f72", s=32, label="v₂D vs. ρ_local (cap=0)", zorder=4)
+    ax.scatter([p["rho_macro"] for p in fd0], [p["v_obs"] for p in fd0], facecolors="none", edgecolors="#1b4f72", marker="D", s=32, linewidths=1.1, label="v₂D vs. ρ_macro (cap=0)", zorder=4)
+    ax.scatter([p["rho"] for p in fd1], [p["v_obs"] for p in fd1], color="#d35400", marker="^", s=32, label="v₂D vs. ρ_local (cap=1.3)", zorder=5)
+    ax.scatter([p["rho"] for p in fd0], [p["v_fwd"] for p in fd0], color="#7f8c8d", marker="x", s=26, linewidths=1.0, label="v_fwd signed (cap=0)", zorder=3)
     ax.set_xlabel("Corridor Density ρ (agents/m²)", fontsize=8.1)
-    ax.set_ylabel("Mean Walking Speed v (m/s)", fontsize=8.1)
-    ax.set_title("(a) Corridor Speed-Density vs. Weidmann (1993)", fontsize=8.5, fontweight="bold")
-    ax.set_xlim(0, 4.5)
-    ax.set_ylim(0, 1.45)
+    ax.set_ylabel("Unfiltered Speed v (m/s)", fontsize=8.1)
+    ax.set_title("(a) Unfiltered Corridor Speed-Density vs. Weidmann (1993)", fontsize=8.1, fontweight="bold")
+    ax.set_xlim(0, 4.0)
+    ax.set_ylim(0, 1.48)
     ax.grid(color="#e6e6e6", linewidth=0.6, zorder=0)
-    ax.legend(fontsize=7.0, frameon=True, facecolor="white")
+    ax.legend(fontsize=6.0, frameon=True, facecolor="white", loc="upper right")
 
     ax = axes[1]
     bn0, bn1 = std["cap0"]["bottleneck_sweep"], std["cap13"]["bottleneck_sweep"]

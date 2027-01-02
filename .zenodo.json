@@ -1,8 +1,8 @@
 {
   "title": "BASICs: Bi-Layer Cellular Automata and Periodically Recomputed Dynamic-Weight Reverse Multi-Source Dijkstra Routing for Offline Multi-Hazard Evacuation Planning",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "upload_type": "software",
-  "description": "Offline-first, zero-backend evacuation simulation engine, synthetic benchmark datasets (4,200 core simulation execution records + 4,200 v1.3.0 fair-baseline/unseen-layout/density-A-B runs + 6,000 v1.4.0 simulation runs using matched seed sets + 34 synthetic + verification/flow/JuPedSim comparison CSVs), and Python/R survival-analysis and figure-reproduction scripts. Mean headless per-tick engine compute in the committed reference benchmark (app/benchmark_results.csv) is hardware-dependent (excludes rendering and browser IPC). Dual-licensed: software source code is licensed under MIT (LICENSE); generated datasets, tables, figures, and supplementary documentation are licensed under CC-BY-4.0 (DATA_LICENSE); third-party video libraries/fonts are documented in video/assets/THIRD_PARTY_LICENSES.md. Copyright (c) 2026 Suryansh Kabisatpathy and Swayangjeet Nayak.",
+  "description": "Offline-first, zero-backend evacuation simulation engine (separate fire and flood hazard modes), synthetic benchmark datasets (4,200 core simulation execution records + 4,200 v1.3.0 fair-baseline/unseen-layout/density-A-B runs + 6,000 v1.4.x simulation runs using matched seed sets + 34 synthetic + verification/flow/JuPedSim comparison CSVs), and Python/R survival-analysis and figure-reproduction scripts. v1.4.1 reconciles equation documentation with implementation, includes full-room 2.5 p/m2 Test 4 + peak 1 s window tracking (PR #32), replaces the filtered Weidmann horizontal-displacement metric with unfiltered 2D speed, signed axial velocity, and both local 3x3 and macroscopic 140 m2 corridor densities, and computes the JuPedSim 1.4.3 reference mean directly from raw CSV. Dual-licensed: software source code is licensed under MIT (LICENSE); generated datasets, tables, figures, and supplementary documentation are licensed under CC-BY-4.0 (DATA_LICENSE). Copyright (c) 2026-2027 Suryansh Kabisatpathy and Swayangjeet Nayak.",
   "creators": [
     {
       "name": "Kabisatpathy, Suryansh",
@@ -17,7 +17,7 @@
   ],
   "access_right": "open",
   "license": "MIT",
-  "notes": "Single-deposit software+data archive note: Zenodo's legacy .zenodo.json schema permits one top-level license identifier per deposit, so 'MIT' reflects the primary software license (LICENSE). Generated datasets, statistical tables, figures, and supplementary documentation inside this repository are separately licensed under CC-BY-4.0 (DATA_LICENSE). Third-party assets used by the HyperFrames video workflow (including GSAP 3.15.0 under the GreenSock Standard License and OFL-1.1 fonts) are attributed in video/assets/THIRD_PARTY_LICENSES.md. Concept DOI (all versions): 10.5281/zenodo.25763470; latest archived Zenodo software version DOI (v1.4.0): 10.5281/zenodo.25890542; v1.3.0 Version DOI: 10.5281/zenodo.25781840; v1.2.0 Version DOI: 10.5281/zenodo.25763471.",
+  "notes": "Single-deposit software+data archive note: Zenodo's legacy .zenodo.json schema permits one top-level license identifier per deposit, so 'MIT' reflects the primary software license (LICENSE). Generated datasets, statistical tables, figures, and supplementary documentation inside this repository are separately licensed under CC-BY-4.0 (DATA_LICENSE). Concept DOI (all versions): 10.5281/zenodo.25763470; prior v1.4.0 archive DOI (tag 4ff18f8): 10.5281/zenodo.25890542; v1.3.0 Version DOI: 10.5281/zenodo.25781840; v1.2.0 Version DOI: 10.5281/zenodo.25763471. The v1.4.1 version DOI is minted automatically by Zenodo upon publishing GitHub Release v1.4.1.",
   "keywords": [
     "cellular automata",
     "crowd evacuation",
@@ -33,7 +33,7 @@
       "scheme": "url"
     },
     {
-      "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator/releases/tag/v1.4.0",
+      "identifier": "https://github.com/Suryansh7174/basics-evacuation-simulator/releases/tag/v1.4.1",
       "relation": "isIdenticalTo",
       "scheme": "url"
     },

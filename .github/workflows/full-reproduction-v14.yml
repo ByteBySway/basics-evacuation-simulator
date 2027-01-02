@@ -1,4 +1,4 @@
-name: Full Clean-Clone Reproduction (v1.4.0)
+name: Full Clean-Clone Reproduction (v1.4.1)
 
 on:
   workflow_dispatch:
@@ -81,6 +81,9 @@ jobs:
               assert "test4_fullroom_2_5_pm2" in std_r[cap_key], f"Missing full-room Test 4 in {cap_key}"
               fr = std_r[cap_key]["test4_fullroom_2_5_pm2"]
               assert fr["seeds"] == 10 and fr["floor_cells"] == 158 and fr["density_p_m2"] == 2.5
+              for fd_row in std_r[cap_key]["corridor_fd"]:
+                  for req in ("rho", "rho_macro", "v_obs", "v_fwd", "v_weidmann", "v_weidmann_macro", "samples_total", "samples_neg_dx", "samples_nonzero_dy"):
+                      assert req in fd_row, f"Missing Weidmann field {req} in {cap_key}"
               test4_checks[cap_key] = {
                   "packed_4_0_pm2_flow_ps": std_r[cap_key]["test4_1m_door_flow_ps"],
                   "packed_4_0_pm2_peak_1s_ps": std_r[cap_key]["test4_packed_peak_1s_ps"],
@@ -89,18 +92,20 @@ jobs:
               }
           report["standards_exact_match"] = True
           report["test4_configurations_verified"] = test4_checks
-          print("[MATCH] v14_standards_and_flow.json matched identically (both packed 4.0 p/m2 and full-room 2.5 p/m2 Test 4 verified)")
+          report["weidmann_unfiltered_fields_verified"] = True
+          print("[MATCH] v14_standards_and_flow.json matched identically (Test 4 packed+full-room & unfiltered Weidmann FD verified)")
 
           Path("/tmp/v14_reproduction_audit.json").write_text(
               json.dumps(report, indent=2) + "\n", encoding="utf-8"
           )
           PY
 
-      - name: Recompute v1.4.0 summary stats and figures into /tmp/basics_v14_analysis
+      - name: Recompute v1.4.x summary stats and figures into /tmp/basics_v14_analysis
         run: |
           mkdir -p /tmp/basics_v14_analysis/figures
           python analysis/analyze_v14.py \
             --data-dir /tmp/basics_v14_regen \
+            --jupedsim-csv data/v13_jupedsim_comparison.csv \
             --out-stats /tmp/basics_v14_analysis/v14_summary_stats.json \
             --fig-dir /tmp/basics_v14_analysis/figures
           python - <<'PY'
