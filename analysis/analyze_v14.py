@@ -167,6 +167,52 @@ def main() -> None:
             }
         summary[tag] = tag_res
 
+    std = json.loads((args.data_dir / "v14_standards_and_flow.json").read_text(encoding="utf-8"))
+    with args.jupedsim_csv.open(encoding="utf-8") as jf:
+        jps_rows = list(csv.DictReader(jf))
+    jps_t95_rmst = [min(float(r["t95_seconds"]), 140.0) for r in jps_rows]
+    jps_uncens = sorted(float(r["t95_seconds"]) for r in jps_rows if r["reached_95"] == "true")
+    jps_mean = float(np.mean(jps_t95_rmst))
+    jps_cens = sum(1 for r in jps_rows if r["reached_95"] != "true")
+    jps_med_uncens = float(np.median(jps_uncens)) if jps_uncens else 0.0
+
+    def compute_weidmann_pair(fd_rows: list[dict], v_key: str, vw_key: str) -> dict:
+        errs = [p[v_key] - p[vw_key] for p in fd_rows]
+        rmse = math.sqrt(sum(e * e for e in errs) / len(errs))
+        mape = 100.0 * sum(abs(e) / p[vw_key] for e, p in zip(errs, fd_rows)) / len(errs)
+        rats = [p[v_key] / p[vw_key] for p in fd_rows]
+        return {
+            "rmse_m_s": round(rmse, 4),
+            "mape_pct": round(mape, 2),
+            "ratio_min": round(min(rats), 3),
+            "ratio_max": round(max(rats), 3),
+        }
+
+    weidmann_metrics: dict = {}
+    for tag in ("cap0", "cap13"):
+        fd_rows = std[tag]["corridor_fd"]
+        weidmann_metrics[tag] = {
+            "denominator": "active_before_and_after_agent_ticks",
+            "total_samples": sum(p["samples_total"] for p in fd_rows),
+            "total_exited_during_step": sum(p["samples_exited_during_step"] for p in fd_rows),
+            "total_neg_dx": sum(p["samples_neg_dx"] for p in fd_rows),
+            "total_nonzero_dy": sum(p["samples_nonzero_dy"] for p in fd_rows),
+            "v_2d_vs_rho_local": compute_weidmann_pair(fd_rows, "v_obs", "v_weidmann"),
+            "v_2d_incl_exit_vs_rho_local": compute_weidmann_pair(fd_rows, "v_obs_incl_exit", "v_weidmann"),
+            "v_fwd_vs_rho_local": compute_weidmann_pair(fd_rows, "v_fwd", "v_weidmann"),
+            "v_2d_vs_rho_macro": compute_weidmann_pair(fd_rows, "v_obs", "v_weidmann_macro"),
+            "v_fwd_vs_rho_macro": compute_weidmann_pair(fd_rows, "v_fwd", "v_weidmann_macro"),
+        }
+
+    summary["weidmann_metrics"] = weidmann_metrics
+    summary["jupedsim_summary"] = {
+        "n_trials": len(jps_rows),
+        "censored_at_tau": jps_cens,
+        "tau_s": 140.0,
+        "rmst95_s": round(jps_mean, 3),
+        "uncensored_median_t95_s": round(jps_med_uncens, 3),
+    }
+
     args.out_stats.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     plt.rcParams.update({
@@ -215,7 +261,6 @@ def main() -> None:
     fig.savefig(args.fig_dir / "fig_v14_fair_comparison.png", bbox_inches="tight", dpi=300)
     plt.close(fig)
 
-    std = json.loads((args.data_dir / "v14_standards_and_flow.json").read_text(encoding="utf-8"))
     fig, axes = plt.subplots(1, 3, figsize=(10.2, 3.1), dpi=300)
     ax = axes[0]
     labels4 = ["Unthrottled\n(cap = 0)", "SFPE Cap\n(1.3 p/s/m)"]
@@ -256,16 +301,13 @@ def main() -> None:
     ax.legend(fontsize=6.8, frameon=True, facecolor="white", loc="upper left")
 
     ax = axes[2]
-    with args.jupedsim_csv.open(encoding="utf-8") as jf:
-        jps_t95 = [float(r["t95_seconds"]) for r in csv.DictReader(jf)]
-    jps_mean = float(np.mean(jps_t95))
     vals3 = [std["cap0"]["zero_hazard_crowd_hall_t95_mean"], std["cap13"]["zero_hazard_crowd_hall_t95_mean"], jps_mean]
     bars3 = ax.bar(["BASICs\n(cap = 0)", "BASICs\n(1.3 p/s/m)", "JuPedSim\n1.4.3"], vals3, color=["#1b4f72", "#d35400", "#5d6d7e"], width=0.58, zorder=3)
     for b, v in zip(bars3, vals3):
         ax.text(b.get_x() + b.get_width() / 2, v + 3.0, f"{v:.1f} s", ha="center", va="bottom", fontsize=7.6, fontweight="bold")
     ax.set_ylim(0, 150)
-    ax.set_ylabel("Mean T₉₅ (seconds)", fontsize=8.0)
-    ax.set_title("(c) Zero-Hazard Crowd Hall\nvs. JuPedSim 1.4.3 (CSV mean)", fontsize=8.1, fontweight="bold")
+    ax.set_ylabel("RMST₉₅ at τ = 140 s (seconds)", fontsize=7.8)
+    ax.set_title("(c) Zero-Hazard Crowd Hall\nvs. JuPedSim 1.4.3 (RMST₉₅, CSV)", fontsize=7.9, fontweight="bold")
     ax.grid(axis="y", color="#e6e6e6", linewidth=0.6, zorder=0)
     plt.tight_layout(w_pad=1.8)
     fig.savefig(args.fig_dir / "fig_v14_standards_and_cap.png", bbox_inches="tight", dpi=300)

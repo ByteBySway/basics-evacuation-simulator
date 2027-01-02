@@ -486,9 +486,13 @@ for (const cap of [0, 1.3]) {
       { routingPolicy: 'dynamic', densityNormalization: 'walkable_only', exitSpecificFlowPsPerM: cap },
       spf
     );
+    // Primary denominator: surviving active-before-and-after agent-ticks (status === 'active' at both t-1 and t)
+    // so speed, local 3x3 density, and corridor-box density describe the exact same in-corridor population.
+    // Agents that step onto the exit (evacuating during tick t) are separately tracked for sensitivity.
     const sM = 0.5;
     const dtS = 0.5;
     let sumFwd = 0, sum2d = 0, cntAll = 0, negDx = 0, nonzeroDy = 0;
+    let sum2dInclExit = 0, cntExitedStep = 0;
     let densitySum = 0, activeBoxSum = 0, measTicks = 0;
     for (let t = 1; t <= 40 && !sf.isStopped; t++) {
       const prevX = sf.agents.map((a) => (a.status === 'active' ? a.x : -1));
@@ -499,15 +503,21 @@ for (const cap of [0, 1.3]) {
         for (let i = 0; i < sf.agents.length; i++) {
           const a = sf.agents[i];
           if (a.status === 'active' && a.x >= 8 && a.x <= 47 && a.y >= 12 && a.y <= 25) activeInBox++;
-          if (prevX[i] >= 0 && a.status === 'active') {
+          if (prevX[i] >= 0) {
             const dx = a.x - prevX[i];
             const dy = a.y - prevY[i];
-            if (dx < 0) negDx++;
-            if (dy !== 0) nonzeroDy++;
-            sumFwd += (dx * sM) / dtS;
-            sum2d += (Math.hypot(dx, dy) * sM) / dtS;
-            cntAll++;
-            densitySum += sf.grid.localDensity[a.y * GRID_WIDTH + a.x];
+            const step2d = (Math.hypot(dx, dy) * sM) / dtS;
+            sum2dInclExit += step2d;
+            if (a.status === 'active') {
+              if (dx < 0) negDx++;
+              if (dy !== 0) nonzeroDy++;
+              sumFwd += (dx * sM) / dtS;
+              sum2d += step2d;
+              cntAll++;
+              densitySum += sf.grid.localDensity[a.y * GRID_WIDTH + a.x];
+            } else {
+              cntExitedStep++;
+            }
           }
         }
         activeBoxSum += activeInBox;
@@ -515,20 +525,25 @@ for (const cap of [0, 1.3]) {
       }
     }
     const rhoLocal = cntAll > 0 ? densitySum / cntAll : 0;
-    const rhoMacro = measTicks > 0 ? activeBoxSum / measTicks / corrAreaM2 : 0;
+    const activeInBoxMean = measTicks > 0 ? activeBoxSum / measTicks : 0;
+    const rhoMacro = activeInBoxMean / corrAreaM2;
     const vFwd = cntAll > 0 ? sumFwd / cntAll : 0;
     const v2d = cntAll > 0 ? sum2d / cntAll : 0;
+    const v2dInclExit = cntAll + cntExitedStep > 0 ? sum2dInclExit / (cntAll + cntExitedStep) : 0;
     const vWLocal = rhoLocal > 0.01 && rhoLocal < 5.4 ? 1.34 * (1 - Math.exp(-1.913 * (1 / rhoLocal - 1 / 5.4))) : 0;
     const vWMacro = rhoMacro > 0.01 && rhoMacro < 5.4 ? 1.34 * (1 - Math.exp(-1.913 * (1 / rhoMacro - 1 / 5.4))) : 0;
     fd.push({
       n: nAgents,
       rho: Number(rhoLocal.toFixed(4)),
       rho_macro: Number(rhoMacro.toFixed(4)),
+      active_in_box_mean: Number(activeInBoxMean.toFixed(2)),
       v_obs: Number(v2d.toFixed(4)),
+      v_obs_incl_exit: Number(v2dInclExit.toFixed(4)),
       v_fwd: Number(vFwd.toFixed(4)),
       v_weidmann: Number(vWLocal.toFixed(4)),
       v_weidmann_macro: Number(vWMacro.toFixed(4)),
       samples_total: cntAll,
+      samples_exited_during_step: cntExitedStep,
       samples_neg_dx: negDx,
       samples_nonzero_dy: nonzeroDy,
     });

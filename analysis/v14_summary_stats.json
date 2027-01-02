@@ -2198,5 +2198,88 @@
         }
       }
     }
+  },
+  "weidmann_metrics": {
+    "cap0": {
+      "denominator": "active_before_and_after_agent_ticks",
+      "total_samples": 29789,
+      "total_exited_during_step": 173,
+      "total_neg_dx": 23,
+      "total_nonzero_dy": 9949,
+      "v_2d_vs_rho_local": {
+        "rmse_m_s": 0.4674,
+        "mape_pct": 101.26,
+        "ratio_min": 1.403,
+        "ratio_max": 2.434
+      },
+      "v_2d_incl_exit_vs_rho_local": {
+        "rmse_m_s": 0.4683,
+        "mape_pct": 101.47,
+        "ratio_min": 1.403,
+        "ratio_max": 2.443
+      },
+      "v_fwd_vs_rho_local": {
+        "rmse_m_s": 0.2989,
+        "mape_pct": 64.42,
+        "ratio_min": 1.297,
+        "ratio_max": 1.836
+      },
+      "v_2d_vs_rho_macro": {
+        "rmse_m_s": 0.2507,
+        "mape_pct": 31.02,
+        "ratio_min": 0.758,
+        "ratio_max": 1.745
+      },
+      "v_fwd_vs_rho_macro": {
+        "rmse_m_s": 0.2241,
+        "mape_pct": 19.55,
+        "ratio_min": 0.701,
+        "ratio_max": 1.316
+      }
+    },
+    "cap13": {
+      "denominator": "active_before_and_after_agent_ticks",
+      "total_samples": 30251,
+      "total_exited_during_step": 86,
+      "total_neg_dx": 28,
+      "total_nonzero_dy": 9898,
+      "v_2d_vs_rho_local": {
+        "rmse_m_s": 0.4594,
+        "mape_pct": 100.99,
+        "ratio_min": 1.403,
+        "ratio_max": 2.421
+      },
+      "v_2d_incl_exit_vs_rho_local": {
+        "rmse_m_s": 0.46,
+        "mape_pct": 101.13,
+        "ratio_min": 1.403,
+        "ratio_max": 2.426
+      },
+      "v_fwd_vs_rho_local": {
+        "rmse_m_s": 0.2931,
+        "mape_pct": 63.93,
+        "ratio_min": 1.297,
+        "ratio_max": 1.827
+      },
+      "v_2d_vs_rho_macro": {
+        "rmse_m_s": 0.2419,
+        "mape_pct": 30.5,
+        "ratio_min": 0.758,
+        "ratio_max": 1.709
+      },
+      "v_fwd_vs_rho_macro": {
+        "rmse_m_s": 0.2216,
+        "mape_pct": 18.98,
+        "ratio_min": 0.701,
+        "ratio_max": 1.29
+      }
+    }
+  },
+  "jupedsim_summary": {
+    "n_trials": 10,
+    "censored_at_tau": 1,
+    "tau_s": 140.0,
+    "rmst95_s": 126.225,
+    "uncensored_median_t95_s": 124.75
   }
 }
