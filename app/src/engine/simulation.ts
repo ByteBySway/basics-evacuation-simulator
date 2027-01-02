@@ -387,6 +387,7 @@ export class SimulationInstance {
     );
 
     const cellSize = this.scenario.cellSizeMeters ?? 0.5;
+    const tickSeconds = this.scenario.tickSeconds ?? 0.5;
     const { evacuatedThisTick, trappedThisTick, meanHazard, congestedCount } = stepCrowdAgents(
       this.grid,
       this.agents,
@@ -396,7 +397,8 @@ export class SimulationInstance {
       this.tick,
       this.rng,
       this.orderBuffer,
-      cellSize
+      cellSize,
+      tickSeconds
     );
 
     this.evacuatedCount += evacuatedThisTick;
